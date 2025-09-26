@@ -24,11 +24,10 @@ deploy:
   services:
     - docker:dind
   stage: deploy
-  dependencies:
-    - build
   script:
-    - if docker ps -a --filter "name=${CONTAINER_NAME}" | grep -q ${CONTAINER_NAME}; then docker rm -f ${CONTAINER_NAME}; fi
-    - if [ -n "$(docker images -q ${IMAGE_NAME})" ]; then docker rmi ${IMAGE_NAME}; fi
-    - docker build -t ${IMAGE_NAME} .
-    - docker run -d -p 8080:8080 --name ${CONTAINER_NAME} ${IMAGE_NAME}
+    - |
+      if (docker ps -a --filter "name=${CONTAINER_NAME}" | Select-String "${CONTAINER_NAME}") { docker rm -f ${CONTAINER_NAME} }
+      if (docker images -q ${IMAGE_NAME}) { docker rmi ${IMAGE_NAME} }
+      docker build -t ${IMAGE_NAME} .
+      docker run -d -p 8080:8080 --name ${CONTAINER_NAME} ${IMAGE_NAME}
 
