@@ -12,7 +12,9 @@ build:
   image: golang:${GO_VERSION}
   stage: build
   script:
+    # In PowerShell we can call commands similarly
     - go mod download
+    - $env:CGO_ENABLED = "0"
     - go build -o ${BINARY_NAME} .
   artifacts:
     paths:
@@ -22,12 +24,24 @@ build:
 deploy:
   image: docker:latest
   services:
-    - docker:dind
+    - name: docker:dind
+      alias: dind
   stage: deploy
+  dependencies:
+    - build
+  before_script:
+    - docker info
   script:
+    # PowerShell syntax for checking container
     - |
-      if (docker ps -a --filter "name=${CONTAINER_NAME}" | Select-String "${CONTAINER_NAME}") { docker rm -f ${CONTAINER_NAME} }
-      if (docker images -q ${IMAGE_NAME}) { docker rmi ${IMAGE_NAME} }
-      docker build -t ${IMAGE_NAME} .
-      docker run -d -p 8080:8080 --name ${CONTAINER_NAME} ${IMAGE_NAME}
-
+      if (docker ps -a --filter "name=${CONTAINER_NAME}" | Select-String ${CONTAINER_NAME}) {
+        docker rm -Force ${CONTAINER_NAME}
+      }
+    - |
+      if (docker images -q ${IMAGE_NAME} | Select-String '\S') {
+        docker rmi ${IMAGE_NAME}
+      }
+    - # Copy the binary into context (if needed)
+      Copy-Item -Path ${BINARY_NAME} -Destination . -Force
+    - docker build -t ${IMAGE_NAME} .
+    - docker run -d -p 8080:8080 --name ${CONTAINER_NAME} ${IMAGE_NAME}
