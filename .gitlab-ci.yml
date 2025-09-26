@@ -23,25 +23,22 @@ build:
 
 deploy:
   image: docker:latest
-  services:
-    - name: docker:dind
-      alias: dind
   stage: deploy
-  dependencies:
-    - build
   before_script:
     - docker info
   script:
-    # PowerShell syntax for checking container
+    # Remove existing container if running
     - |
       if (docker ps -a --filter "name=${CONTAINER_NAME}" | Select-String ${CONTAINER_NAME}) {
-        docker rm -Force ${CONTAINER_NAME}
+        docker rm -f ${CONTAINER_NAME}
       }
+    # Remove existing image if present
     - |
-      if (docker images -q ${IMAGE_NAME} | Select-String '\S') {
-        docker rmi ${IMAGE_NAME}
+      if (docker images -q ${IMAGE_NAME}) {
+        docker rmi -f ${IMAGE_NAME}
       }
-    - # Copy the binary into context (if needed)
-      Copy-Item -Path ${BINARY_NAME} -Destination . -Force
+    # Copy the binary artifact into the context (if needed)
+    - Copy-Item -Path ${BINARY_NAME} -Destination . -Force
+    # Build and run
     - docker build -t ${IMAGE_NAME} .
     - docker run -d -p 8080:8080 --name ${CONTAINER_NAME} ${IMAGE_NAME}
