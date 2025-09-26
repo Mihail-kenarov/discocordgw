@@ -8,37 +8,37 @@ variables:
   IMAGE_NAME: "discocordgw"
   CONTAINER_NAME: "discocordgw"
 
+# Build Stage
 build:
-  image: golang:${GO_VERSION}
   stage: build
+  image: golang:${GO_VERSION}
   script:
-    # In PowerShell we can call commands similarly
     - go mod download
-    - $env:CGO_ENABLED = "0"
     - go build -o ${BINARY_NAME} .
   artifacts:
     paths:
       - ${BINARY_NAME}
     expire_in: 1 week
 
+# Deploy Stage
 deploy:
-  image: docker:latest
   stage: deploy
+  image: docker:latest
   before_script:
     - docker info
   script:
-    # Remove existing container if running
-    - |
-      if (docker ps -a --filter "name=${CONTAINER_NAME}" | Select-String ${CONTAINER_NAME}) {
+    # Stop and remove existing container if present
+    - if (docker ps -a --filter "name=${CONTAINER_NAME}" | Select-String ${CONTAINER_NAME}) {
         docker rm -f ${CONTAINER_NAME}
       }
+
     # Remove existing image if present
-    - |
-      if (docker images -q ${IMAGE_NAME}) {
+    - if (docker images -q ${IMAGE_NAME}) {
         docker rmi -f ${IMAGE_NAME}
       }
-    # Copy the binary artifact into the context (if needed)
-    - Copy-Item -Path ${BINARY_NAME} -Destination . -Force
-    # Build and run
+
+    # Build fresh image from current repo (binary is already in workspace via artifacts)
     - docker build -t ${IMAGE_NAME} .
+
+    # Run new container
     - docker run -d -p 8080:8080 --name ${CONTAINER_NAME} ${IMAGE_NAME}
