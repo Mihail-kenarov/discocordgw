@@ -32,18 +32,9 @@ deploy:
   before_script:
     - docker info
   script:
-    # Stop and remove old container
-    - if (docker ps -a --filter "name=${CONTAINER_NAME}" | Select-String ${CONTAINER_NAME}) {
-        docker rm -f ${CONTAINER_NAME}
-      }
-
-    # Remove old image
-    - if (docker images -q ${IMAGE_NAME}) {
-        docker rmi -f ${IMAGE_NAME}
-      }
-
-    # Build new image using the artifacted binary + simplified Dockerfile
-    - docker build -t ${IMAGE_NAME} .
-
-    # Run container
-    - docker run -d -p 8090:8080 --name ${CONTAINER_NAME} ${IMAGE_NAME}
+    - docker network inspect discocord_net > $null 2>&1
+    - if ($LASTEXITCODE -ne 0) { docker network create discocord_net }
+    - if (docker ps -a --filter "name=$env:CONTAINER_NAME" | Select-String $env:CONTAINER_NAME) { docker rm -f $env:CONTAINER_NAME }
+    - if (docker images -q $env:IMAGE_NAME) { docker rmi -f $env:IMAGE_NAME }
+    - docker build -t $env:IMAGE_NAME .
+    - docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080 $env:IMAGE_NAME
