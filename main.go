@@ -14,5 +14,5 @@ func main() {
 
 // getHelloWorld responds with "Hello World".
 func getHelloWorld(c *gin.Context) {
-	c.IndentedJSON(http.StatusOK, "Hello World")
+	c.IndentedJSON(http.StatusOK, "Hello World, from gateway!")
 }
