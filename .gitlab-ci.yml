@@ -4,9 +4,9 @@ stages:
 
 variables:
   GO_VERSION: "1.25.1"
-  BINARY_NAME: "discocordgw"
-  IMAGE_NAME: "discocordgw"
-  CONTAINER_NAME: "discocordgw"
+  BINARY_NAME: "discocord_gw"
+  IMAGE_NAME: "discocord_gw"
+  CONTAINER_NAME: "discocord_gw"
 
 # Build Stage
 build:
