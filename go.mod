@@ -1,4 +1,4 @@
-module discocord/gateway
+module discocord/discocord_gw
 
 go 1.25.1
 
