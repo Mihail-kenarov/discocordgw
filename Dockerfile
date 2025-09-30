@@ -6,10 +6,10 @@ RUN apk --no-cache add ca-certificates
 WORKDIR /root/
 
 # Copy the pre-built binary from the CI build stage
-COPY discocordgw .
+COPY discocord_gw .
 
 # Make sure it’s executable
-RUN chmod +x ./discocordgw
+RUN chmod +x ./discocord_gw
 
 EXPOSE 8080
-CMD ["./discocordgw"]
+CMD ["./discocord_gw"]
