@@ -30,6 +30,7 @@ func reverseProxy(target string) gin.HandlerFunc {
 
 func main() {
 	r := gin.Default()
+	r.RedirectTrailingSlash = false
 
 	// Proxy to User Service
 	r.Any("/users/*proxyPath", reverseProxy("http://discocord_us:8081"))
