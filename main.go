@@ -32,9 +32,8 @@ func main() {
 	r := gin.Default()
 	r.RedirectTrailingSlash = false
 
-	// Proxy to User Service
+	r.Any("/users", reverseProxy("http://discocord_us:8081"))
 	r.Any("/users/*proxyPath", reverseProxy("http://discocord_us:8081"))
-
 	// Proxy to Guild Service
 	r.Any("/guilds/*proxyPath", reverseProxy("http://localhost:8082"))
 
