@@ -29,18 +29,19 @@ func reverseProxy(target string) gin.HandlerFunc {
 }
 
 func main() {
-	r := gin.Default()
-	r.RedirectTrailingSlash = false
+	router := gin.Default()
+	router.RedirectTrailingSlash = false
 
-	r.Any("/users", reverseProxy("http://discocord_us:8081"))
-	r.Any("/users/*proxyPath", reverseProxy("http://discocord_us:8081"))
+	router.Any("/users", reverseProxy("http://discocord_us:8081"))
+	router.Any("/users/:id", reverseProxy("http://discocord_us:8081"))
+
 	// Proxy to Guild Service
-	r.Any("/guilds/*proxyPath", reverseProxy("http://localhost:8082"))
+	router.Any("/guilds/*proxyPath", reverseProxy("http://localhost:8082"))
 
 	// Root endpoint for health check
-	r.GET("/", func(c *gin.Context) {
+	router.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "API Gateway is running"})
 	})
 
-	r.Run(":8080") // API Gateway on port 8080
+	router.Run(":8080") // API Gateway on port 8080
 }
