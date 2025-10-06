@@ -1,7 +1,7 @@
 stages:
   - build
   - deploy
-
+# testing new ci/cd runner 3
 variables:
   GO_VERSION: "1.25.1"
   BINARY_NAME: "discocord_gw"
