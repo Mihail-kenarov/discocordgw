@@ -42,7 +42,7 @@ test:
     - main
     - develop
 
-# SonarQube Analysis Stage
+# Testing SonarQube Analysis Stage
 sonarReport:
   stage: sonarReport
   dependencies:
