@@ -18,8 +18,8 @@ build:
   image: golang:${GO_VERSION}
   script:
     - go mod download
-    - export GOOS=linux
-    - export GOARCH=amd64
+    - $env:GOOS="linux"
+    - $env:GOARCH="amd64"
     - go build -o ${BINARY_NAME} .
   artifacts:
     paths:
