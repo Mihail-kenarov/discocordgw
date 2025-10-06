@@ -55,6 +55,7 @@ sonarReport:
     key: "sonar-cache-$CI_COMMIT_REF_SLUG"
     paths:
       - "${SONAR_USER_HOME}/cache"
+      - sonar-scanner/
   script:
     - |
       if (-not (Test-Path "sonar-scanner")) {
@@ -64,7 +65,10 @@ sonarReport:
         Rename-Item "sonar-scanner-6.2.1.4610-windows-x64" "sonar-scanner"
       }
     - $env:PATH = "$PWD/sonar-scanner/bin;$env:PATH"
-    - sonar-scanner.bat -Dsonar.host.url="$env:SONAR_HOST_URL" -Dsonar.token="$env:SONAR_TOKEN"
+    - |
+      & sonar-scanner/bin/sonar-scanner.bat `
+        "-Dsonar.host.url=$env:SONAR_HOST_URL" `
+        "-Dsonar.token=$env:SONAR_TOKEN"
   allow_failure: true
   only:
     - merge_requests
