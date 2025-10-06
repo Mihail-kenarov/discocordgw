@@ -12,6 +12,20 @@ variables:
   SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
   GIT_DEPTH: "0"
 
+# Build Stage
+build:
+  stage: build
+  image: golang:${GO_VERSION}
+  script:
+    - go mod download
+    - $env:GOOS="linux"
+    - $env:GOARCH="amd64"
+    - go build -o ${BINARY_NAME} .
+  artifacts:
+    paths:
+      - ${BINARY_NAME}
+    expire_in: 1 week
+
 # Test Stage - Run Go tests with coverage
 test:
   stage: test
@@ -34,9 +48,6 @@ test:
 # SonarQube Analysis Stage
 sonarReport:
   stage: sonarReport
-  image: 
-    name: sonarsource/sonar-scanner-cli:11
-    entrypoint: [""]
   dependencies:
     - test
   cache:
@@ -45,27 +56,21 @@ sonarReport:
     paths:
       - "${SONAR_USER_HOME}/cache"
   script:
-    - sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}"
+    - |
+      if (-not (Test-Path "sonar-scanner")) {
+        Write-Host "Downloading SonarQube Scanner..."
+        Invoke-WebRequest -Uri "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-6.2.1.4610-windows-x64.zip" -OutFile "sonar-scanner.zip"
+        Expand-Archive -Path "sonar-scanner.zip" -DestinationPath "."
+        Rename-Item "sonar-scanner-6.2.1.4610-windows-x64" "sonar-scanner"
+      }
+    - $env:PATH = "$PWD/sonar-scanner/bin;$env:PATH"
+    - sonar-scanner.bat -Dsonar.host.url="$env:SONAR_HOST_URL" -Dsonar.token="$env:SONAR_TOKEN"
   allow_failure: true
   only:
     - merge_requests
     - master
     - main
     - develop
-
-# Build Stage
-build:
-  stage: build
-  image: golang:${GO_VERSION}
-  script:
-    - go mod download
-    - $env:GOOS="linux"
-    - $env:GOARCH="amd64"
-    - go build -o ${BINARY_NAME} .
-  artifacts:
-    paths:
-      - ${BINARY_NAME}
-    expire_in: 1 week
 
 # Deploy Stage
 deploy:
