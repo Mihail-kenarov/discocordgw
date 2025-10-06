@@ -1,12 +1,16 @@
 stages:
   - build
+  - test
+  - sonarReport
   - deploy
-# testing new ci/cd runner 3
+
 variables:
   GO_VERSION: "1.25.1"
   BINARY_NAME: "discocord_gw"
   IMAGE_NAME: "discocord_gw"
   CONTAINER_NAME: "discocord_gw"
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+  GIT_DEPTH: "0"
 
 # Build Stage
 build:
@@ -22,6 +26,56 @@ build:
       - ${BINARY_NAME}
     expire_in: 1 week
 
+# Test Stage - Run Go tests with coverage
+test:
+  stage: test
+  image: golang:${GO_VERSION}
+  script:
+    - go mod download
+    - go test ./... -coverprofile=coverage.out -covermode=atomic
+    - go test ./... -json > report.json
+  artifacts:
+    paths:
+      - coverage.out
+      - report.json
+    expire_in: 1 week
+  only:
+    - merge_requests
+    - master
+    - main
+    - develop
+
+# SonarQube Analysis Stage
+sonarReport:
+  stage: sonarReport
+  dependencies:
+    - test
+  cache:
+    policy: pull-push
+    key: "sonar-cache-$CI_COMMIT_REF_SLUG"
+    paths:
+      - "${SONAR_USER_HOME}/cache"
+      - sonar-scanner/
+  script:
+    - |
+      if (-not (Test-Path "sonar-scanner")) {
+        Write-Host "Downloading SonarQube Scanner..."
+        Invoke-WebRequest -Uri "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-6.2.1.4610-windows-x64.zip" -OutFile "sonar-scanner.zip"
+        Expand-Archive -Path "sonar-scanner.zip" -DestinationPath "."
+        Rename-Item "sonar-scanner-6.2.1.4610-windows-x64" "sonar-scanner"
+      }
+    - $env:PATH = "$PWD/sonar-scanner/bin;$env:PATH"
+    - |
+      & sonar-scanner/bin/sonar-scanner.bat `
+        "-Dsonar.host.url=$env:SONAR_HOST_URL" `
+        "-Dsonar.token=$env:SONAR_TOKEN"
+  allow_failure: true
+  only:
+    - merge_requests
+    - master
+    - main
+    - develop
+
 # Deploy Stage
 deploy:
   stage: deploy
@@ -29,6 +83,7 @@ deploy:
   dependencies:
     - build
   before_script:
+    - git config core.longpaths true
     - docker info
   script:
     - docker network inspect discocord_net > $null 2>&1
