@@ -14,7 +14,6 @@ build:
   image: golang:${GO_VERSION}
   script:
     - go mod download
-    # Cross-compile for Linux so it runs in the container
     - $env:GOOS="linux"
     - $env:GOARCH="amd64"
     - go build -o ${BINARY_NAME} .
