@@ -1,5 +1,7 @@
 stages:
   - build
+  - test
+  - sonarBuild
   - deploy
 
 variables:
@@ -7,23 +9,67 @@ variables:
   BINARY_NAME: "discocord_gw"
   IMAGE_NAME: "discocord_gw"
   CONTAINER_NAME: "discocord_gw"
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+  GIT_DEPTH: "0"
 
-# Build Stage
+# Build stage
 build:
   stage: build
   image: golang:${GO_VERSION}
   script:
     - go mod download
-    # Cross-compile for Linux so it runs in the container
-    - $env:GOOS="linux"
-    - $env:GOARCH="amd64"
+    - export GOOS=linux
+    - export GOARCH=amd64
     - go build -o ${BINARY_NAME} .
   artifacts:
     paths:
       - ${BINARY_NAME}
     expire_in: 1 week
 
-# Deploy Stage
+# Testing stage
+test:
+  stage: test
+  image: golang:${GO_VERSION}
+  dependencies:
+    - build
+  script:
+    - go test ./... -v -coverprofile=coverage.out
+  artifacts:
+    paths:
+      - coverage.out
+    expire_in: 1 week
+
+# SonarQube analysis stage
+sonarBuild:
+  stage: sonarBuild
+  image:
+    name: sonarsource/sonar-scanner-cli:11
+    entrypoint: [""]
+  dependencies:
+    - test
+  cache:
+    policy: pull-push
+    key: "sonar-cache-$CI_COMMIT_REF_SLUG"
+    paths:
+      - "${SONAR_USER_HOME}/cache"
+      - sonar-scanner/
+  script:
+    - sonar-scanner
+        -Dsonar.host.url="${SONAR_HOST_URL}"
+        -Dsonar.login="${SONAR_TOKEN}"
+        -Dsonar.projectKey="${CI_PROJECT_NAME}"
+        -Dsonar.sources=.
+        -Dsonar.language=go
+        -Dsonar.go.coverage.reportPaths=coverage.out
+        -Dsonar.exclusions=**/*_test.go
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'master'
+    - if: $CI_COMMIT_BRANCH == 'main'
+    - if: $CI_COMMIT_BRANCH == 'develop'
+
+# Deploy stage
 deploy:
   stage: deploy
   image: docker:latest
@@ -32,9 +78,8 @@ deploy:
   before_script:
     - docker info
   script:
-    - docker network inspect discocord_net > $null 2>&1
-    - if ($LASTEXITCODE -ne 0) { docker network create discocord_net }
-    - if (docker ps -a --filter "name=$env:CONTAINER_NAME" | Select-String $env:CONTAINER_NAME) { docker rm -f $env:CONTAINER_NAME }
-    - if (docker images -q $env:IMAGE_NAME) { docker rmi -f $env:IMAGE_NAME }
-    - docker build -t $env:IMAGE_NAME .
-    - docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080 $env:IMAGE_NAME
+    - docker network inspect discocord_net >/dev/null 2>&1 || docker network create discocord_net
+    - docker rm -f ${CONTAINER_NAME} || true
+    - docker rmi -f ${IMAGE_NAME} || true
+    - docker build -t ${IMAGE_NAME} .
+    - docker run -d --name ${CONTAINER_NAME} --network discocord_net -p 8090:8080 ${IMAGE_NAME}
