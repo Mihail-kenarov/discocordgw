@@ -31,7 +31,6 @@ func reverseProxy(target string) gin.HandlerFunc {
 func main() {
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
-
 	router.Any("/users", reverseProxy("http://discocord_us:8081"))
 	router.Any("/users/:id", reverseProxy("http://discocord_us:8081"))
 
