@@ -18,8 +18,8 @@ build:
   image: golang:${GO_VERSION}
   script:
     - go mod download
-    - export GOOS=linux
-    - export GOARCH=amd64
+    - $env:GOOS="linux"
+    - $env:GOARCH="amd64"
     - go build -o ${BINARY_NAME} .
   artifacts:
     paths:
@@ -54,13 +54,13 @@ sonarBuild:
       - "${SONAR_USER_HOME}/cache"
       - sonar-scanner/
   script:
-    - sonar-scanner \
-        -Dsonar.host.url="${SONAR_HOST_URL}" \
-        -Dsonar.login="${SONAR_TOKEN}" \
-        -Dsonar.projectKey="${CI_PROJECT_NAME}" \
-        -Dsonar.sources=. \
-        -Dsonar.language=go \
-        -Dsonar.go.coverage.reportPaths=coverage.out \
+    - sonar-scanner
+        -Dsonar.host.url="${SONAR_HOST_URL}"
+        -Dsonar.login="${SONAR_TOKEN}"
+        -Dsonar.projectKey="${CI_PROJECT_NAME}"
+        -Dsonar.sources=.
+        -Dsonar.language=go
+        -Dsonar.go.coverage.reportPaths=coverage.out
         -Dsonar.exclusions=**/*_test.go
   allow_failure: true
   rules:
