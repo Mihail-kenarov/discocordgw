@@ -6,7 +6,7 @@
 *.dylib
 *.test
 
-# SonarQube
+# SonarQube 2
 .sonar/
 .scannerwork/
 
