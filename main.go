@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -19,6 +20,9 @@ func reverseProxy(target string) gin.HandlerFunc {
 
 		proxy := httputil.NewSingleHostReverseProxy(remote)
 
+		// Log which path and method are being proxied
+		fmt.Printf("Proxying %s request to %s\n", c.Request.Method, remote)
+
 		// Update the request before sending it
 		c.Request.URL.Host = remote.Host
 		c.Request.URL.Scheme = remote.Scheme
@@ -31,16 +35,18 @@ func reverseProxy(target string) gin.HandlerFunc {
 func main() {
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
+
+	// Forward all /users requests to the user service
 	router.Any("/users", reverseProxy("http://discocord_us:8081"))
 	router.Any("/users/:id", reverseProxy("http://discocord_us:8081"))
 
-	// Proxy to Guild Service
+	// Future services (guilds, etc.) - to be implemented
 	router.Any("/guilds/*proxyPath", reverseProxy("http://localhost:8082"))
 
-	// Root endpoint for health check
+	// Health check
 	router.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "API Gateway is running"})
 	})
 
-	router.Run(":8080") // API Gateway on port 8080
+	router.Run(":8080") // Gateway on port 8080
 }
