@@ -41,8 +41,8 @@ func main() {
 	router.Any("/users/:id", reverseProxy("http://discocord_us:8081"))
 
 	// Future services (guilds, etc.) - to be implemented
-	router.Any("/guilds", reverseProxy("http://localhost:8082"))
-	router.Any("/guilds/*proxyPath", reverseProxy("http://localhost:8082"))
+	router.Any("/guilds", reverseProxy("http://discocord_gs:8082"))
+	router.Any("/guilds/*proxyPath", reverseProxy("http://discocord_gs:8082"))
 
 	// Health check
 	router.GET("/", func(c *gin.Context) {
