@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 )
 
 // reverseProxy creates a handler that proxies requests to a target service
@@ -33,17 +35,26 @@ func reverseProxy(target string) gin.HandlerFunc {
 }
 
 func main() {
+	if err := godotenv.Load(); err != nil {
+		fmt.Printf("warning: could not load .env file: %v\n", err)
+	}
+
+	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_us:8081")
+	guildServiceURL := getEnv("GUILD_SERVICE_URL", "http://discocord_gs:8082")
+
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
 
 	// Forward all /users requests to the user service
-	router.Any("/users", reverseProxy("http://discocord_us:8081"))
-	router.Any("/users/:id", reverseProxy("http://discocord_us:8081"))
+	router.Any("/users", reverseProxy(userServiceURL))
+	router.Any("/users/:id", reverseProxy(userServiceURL))
 
 	// Future services (guilds, etc.) - to be implemented
-	router.Any("/guild-assets/*filepath", reverseProxy("http://discocord_gs:8082"))
-	router.Any("/guilds", reverseProxy("http://discocord_gs:8082"))
-	router.Any("/guilds/*proxyPath", reverseProxy("http://discocord_gs:8082"))
+	router.Any("/guild-assets/*filepath", reverseProxy(guildServiceURL))
+	router.Any("/guilds", reverseProxy(guildServiceURL))
+	router.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
+	router.Any("/my/guilds", reverseProxy(guildServiceURL))
+	router.Any("/my/guilds/*proxyPath", reverseProxy(guildServiceURL))
 
 	// Health check
 	router.GET("/", func(c *gin.Context) {
@@ -51,4 +62,11 @@ func main() {
 	})
 
 	router.Run(":8080") // Gateway on port 8080
+}
+
+func getEnv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
 }
