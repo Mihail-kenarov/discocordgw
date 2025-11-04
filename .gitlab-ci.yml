@@ -109,6 +109,7 @@ test_security_zap_baseline:
     - if (docker ps -a --format '{{.Names}}' | Select-String -SimpleMatch 'zap_baseline') { docker rm -f zap_baseline }
     - >
       docker run --name zap_baseline --user 0:0 --network discocord_net
+      -v zapwrk:/zap/wrk
       ghcr.io/zaproxy/zaproxy:stable zap-baseline.py
       -t "http://$($env:CONTAINER_NAME):8080"
       -r /tmp/zap_report.html -x /tmp/zap_report.xml -m 5 -I
