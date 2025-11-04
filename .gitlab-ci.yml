@@ -108,10 +108,11 @@ test_security_zap_full:
     - if (docker ps -a --format '{{.Names}}' | Select-String -SimpleMatch 'zap_full') { docker rm -f zap_full }
     - >
       docker run --name zap_full --user 0:0 --network discocord_net
+      -v zapwrk:/zap/wrk
       ghcr.io/zaproxy/zaproxy:stable zap-full-scan.py
       -t "http://$($env:CONTAINER_NAME):8080"
-      -r /tmp/zap_full.html -m 10
-    - docker cp zap_full:/tmp/zap_full.html .
+      -r /zap/wrk/zap_full.html -m 10
+    - docker cp zap_full:/zap/wrk/zap_full.html .
     - docker rm -f zap_full
   artifacts:
     when: always
