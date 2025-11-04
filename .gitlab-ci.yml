@@ -70,12 +70,7 @@ sonarReport:
         "-Dsonar.host.url=$env:SONAR_HOST_URL" `
         "-Dsonar.token=$env:SONAR_TOKEN"
   allow_failure: true
-  only:
-    - merge_requests
-    - master
-    - main
-    - develop
-
+ 
 # Deploy Stage
 deploy:
   stage: deploy
