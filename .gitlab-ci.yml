@@ -106,12 +106,15 @@ test_security_zap_baseline:
     - docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080 $env:IMAGE_NAME
     # Baseline (passive) scan against the running gateway container.
     # Use root in the ZAP container to avoid Windows mount permission issues.
+    - if (docker ps -a --format '{{.Names}}' | Select-String -SimpleMatch 'zap_baseline') { docker rm -f zap_baseline }
     - >
-      docker run --rm --user 0:0 --network discocord_net
-      -w /zap/wrk -v "$env:CI_PROJECT_DIR:/zap/wrk"
+      docker run --name zap_baseline --user 0:0 --network discocord_net
       ghcr.io/zaproxy/zaproxy:stable zap-baseline.py
       -t "http://$($env:CONTAINER_NAME):8080"
-      -r /zap/wrk/zap_report.html -x /zap/wrk/zap_report.xml -m 5 -I
+      -r /tmp/zap_report.html -x /tmp/zap_report.xml -m 5 -I
+    - docker cp zap_baseline:/tmp/zap_report.html .
+    - docker cp zap_baseline:/tmp/zap_report.xml .
+    - docker rm -f zap_baseline
   artifacts:
     when: always
     paths:
@@ -141,12 +144,14 @@ test_security_zap_full:
     - docker build -t $env:IMAGE_NAME .
     - docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080 $env:IMAGE_NAME
     # Active scan (intrusive) — target the container by name on the shared network
+    - if (docker ps -a --format '{{.Names}}' | Select-String -SimpleMatch 'zap_full') { docker rm -f zap_full }
     - >
-      docker run --rm --user 0:0 --network discocord_net
-      -w /zap/wrk -v "$env:CI_PROJECT_DIR:/zap/wrk"
+      docker run --name zap_full --user 0:0 --network discocord_net
       ghcr.io/zaproxy/zaproxy:stable zap-full-scan.py
       -t "http://$($env:CONTAINER_NAME):8080"
-      -r /zap/wrk/zap_full.html -m 10
+      -r /tmp/zap_full.html -m 10
+    - docker cp zap_full:/tmp/zap_full.html .
+    - docker rm -f zap_full
   artifacts:
     when: always
     paths:
