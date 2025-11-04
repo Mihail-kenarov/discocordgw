@@ -112,9 +112,9 @@ test_security_zap_baseline:
       -v zapwrk:/zap/wrk
       ghcr.io/zaproxy/zaproxy:stable zap-baseline.py
       -t "http://$($env:CONTAINER_NAME):8080"
-      -r /tmp/zap_report.html -x /tmp/zap_report.xml -m 5 -I
-    - docker cp zap_baseline:/tmp/zap_report.html .
-    - docker cp zap_baseline:/tmp/zap_report.xml .
+      -r /zap/wrk/zap_report.html -x /zap/wrk/zap_report.xml -m 5 -I
+    - docker cp zap_baseline:/zap/wrk/zap_report.html .
+    - docker cp zap_baseline:/zap/wrk/zap_report.xml .
     - docker rm -f zap_baseline
   artifacts:
     when: always
