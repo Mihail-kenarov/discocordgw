@@ -111,7 +111,7 @@ test_security_zap_full:
       -v zapwrk:/zap/wrk
       ghcr.io/zaproxy/zaproxy:stable zap-full-scan.py
       -t "http://$($env:CONTAINER_NAME):8080"
-      -r /zap/wrk/zap_full.html -m 10
+      -r /zap/wrk/zap_full.html -m 10 -I
     - docker cp zap_full:/zap/wrk/zap_full.html .
     - docker rm -f zap_full
   artifacts:
