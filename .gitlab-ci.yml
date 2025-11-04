@@ -1,6 +1,7 @@
 stages:
   - build
   - test
+  - test_security
   - sonarReport
   - deploy
 
@@ -87,3 +88,68 @@ deploy:
     - if (docker images -q $env:IMAGE_NAME) { docker rmi -f $env:IMAGE_NAME }
     - docker build -t $env:IMAGE_NAME .
     - docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080 $env:IMAGE_NAME
+
+# Security Testing Stage (ZAP)
+test_security_zap_baseline:
+  stage: test_security
+  image: docker:latest
+  dependencies:
+    - build
+  before_script:
+    - docker info
+  script:
+    - docker network inspect discocord_net > $null 2>&1
+    - if ($LASTEXITCODE -ne 0) { docker network create discocord_net }
+    - if (docker ps -a --filter "name=$env:CONTAINER_NAME" | Select-String $env:CONTAINER_NAME) { docker rm -f $env:CONTAINER_NAME }
+    - if (docker images -q $env:IMAGE_NAME) { docker rmi -f $env:IMAGE_NAME }
+    - docker build -t $env:IMAGE_NAME .
+    - docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080 $env:IMAGE_NAME
+    # Baseline (passive) scan against the running gateway container
+    - |
+      docker run --rm --network discocord_net -v "$env:CI_PROJECT_DIR:/zap/wrk" `
+        ghcr.io/zaproxy/zaproxy:stable zap-baseline.py `
+        -t http://$env:CONTAINER_NAME:8080 `
+        -r zap_report.html -x zap_report.xml -m 5 -I
+  artifacts:
+    when: always
+    paths:
+      - zap_report.html
+      - zap_report.xml
+    expire_in: 1 week
+  allow_failure: true
+  only:
+    - merge_requests
+    - master
+    - main
+    - develop
+
+# Optional Active (full) scan — manual trigger only
+test_security_zap_full:
+  stage: test_security
+  image: docker:latest
+  dependencies:
+    - build
+  before_script:
+    - docker info
+  script:
+    - docker network inspect discocord_net > $null 2>&1
+    - if ($LASTEXITCODE -ne 0) { docker network create discocord_net }
+    - if (docker ps -a --filter "name=$env:CONTAINER_NAME" | Select-String $env:CONTAINER_NAME) { docker rm -f $env:CONTAINER_NAME }
+    - if (docker images -q $env:IMAGE_NAME) { docker rmi -f $env:IMAGE_NAME }
+    - docker build -t $env:IMAGE_NAME .
+    - docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080 $env:IMAGE_NAME
+    # Active scan (intrusive) — target the container by name on the shared network
+    - |
+      docker run --rm --network discocord_net -v "$env:CI_PROJECT_DIR:/zap/wrk" `
+        ghcr.io/zaproxy/zaproxy:stable zap-full-scan.py `
+        -t http://$env:CONTAINER_NAME:8080 `
+        -r zap_full.html -m 10
+  artifacts:
+    when: always
+    paths:
+      - zap_full.html
+    expire_in: 1 week
+  allow_failure: true
+  when: manual
+  only:
+    - main

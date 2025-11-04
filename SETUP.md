@@ -72,3 +72,10 @@
 - Add new routes in the Go gateway (`main.go`) or move route logic into NGINX with dedicated `location` blocks.
 - Add TLS termination by placing certs in the NGINX container and enabling `listen 443 ssl;` with proper `ssl_certificate` settings.
 
+**Security Testing (ZAP)**
+- CI: A dedicated `test_security` stage runs an OWASP ZAP baseline (passive) scan against the gateway container and uploads `zap_report.html`/`zap_report.xml` as artifacts. See `.gitlab-ci.yml:test_security_zap_baseline`.
+- Optional full scan: Manual job `test_security_zap_full` performs an intrusive active scan and publishes `zap_full.html`.
+- Local baseline scan (requires the gateway on `http://localhost:8090`):
+  - `docker run -d --name discocord_gw -p 8090:8080 discocord_gw:latest`
+  - `docker run --rm -t -v "${PWD}:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8090 -r zap_report.html -x zap_report.xml -m 5`
+- Thresholds: By default the CI baseline is non-blocking (does not fail the pipeline). To enforce failures, remove `-I` and/or introduce a rules config to fail on Medium/High alerts only.
