@@ -23,9 +23,10 @@
   - NGINX health: `http://localhost:8090/nginx/healthz`
 
 **Environment Variables**
-- `USER_SERVICE_URL` (default `http://discocord_us:8081`) — see `docker-compose.yml:16`
-- `GUILD_SERVICE_URL` (default `http://discocord_gs:8082`) — see `docker-compose.yml:17`
-- Set via `.env` (repo root) or inline: `USER_SERVICE_URL=http://host:port docker compose up -d`
+- `USER_SERVICE_URL` (default `http://discocord_us:8081`) - see `docker-compose.yml:16`
+- `GUILD_SERVICE_URL` (default `http://discocord_gs:8082`) - see `docker-compose.yml:17`
+- `CHAT_SERVICE_URL` (default `http://discocord_cs:8083`) - see `docker-compose.yml:18`
+- Set via `.env` (repo root) or inline: `USER_SERVICE_URL=http://host:port GUILD_SERVICE_URL=http://host:port CHAT_SERVICE_URL=http://host:port docker compose up -d`
 
 **CORS and Origin Enforcement (NGINX)**
 - Allowed frontend origin is strictly enforced:

@@ -41,6 +41,7 @@ func main() {
 
 	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_us:8081")
 	guildServiceURL := getEnv("GUILD_SERVICE_URL", "http://discocord_gs:8082")
+	chatServiceURL := getEnv("CHAT_SERVICE_URL", "http://discocord_cs:8083")
 
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
@@ -48,6 +49,13 @@ func main() {
 	// Forward all /users requests to the user service
 	router.Any("/users", reverseProxy(userServiceURL))
 	router.Any("/users/:id", reverseProxy(userServiceURL))
+
+	// Chat service routes (channels, messages)
+	router.Any("/channels", reverseProxy(chatServiceURL))
+	router.Any("/channels/:id", reverseProxy(chatServiceURL))
+	router.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
+	router.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
+	router.Any("/channels/*proxyPath", reverseProxy(chatServiceURL))
 
 	// Future services (guilds, etc.) - to be implemented
 	router.Any("/guild-assets/*filepath", reverseProxy(guildServiceURL))

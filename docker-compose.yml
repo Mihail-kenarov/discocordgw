@@ -15,6 +15,7 @@ services:
       # Pass through or override downstream service URLs if needed
       - USER_SERVICE_URL=${USER_SERVICE_URL:-http://discocord_us:8081}
       - GUILD_SERVICE_URL=${GUILD_SERVICE_URL:-http://discocord_gs:8082}
+      - CHAT_SERVICE_URL=${CHAT_SERVICE_URL:-http://discocord_cs:8083}
     expose:
       - "8080"
     networks:
@@ -31,4 +32,3 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
       - discocord_net
-

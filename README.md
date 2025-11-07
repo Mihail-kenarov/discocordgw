@@ -1,10 +1,10 @@
 **Overview**
-- This repo provides an API Gateway for DiscoCord services. It now uses NGINX as the public-facing reverse proxy with basic rate limiting and CORS, forwarding to a Go-based gateway which fans out to backend services (Users, Guilds).
+- This repo provides an API Gateway for DiscoCord services. It now uses NGINX as the public-facing reverse proxy with basic rate limiting and CORS, forwarding to a Go-based gateway which fans out to backend services (Users, Guilds, Chat).
 
 **Architecture**
 - NGINX: Public entrypoint on `:8090`, handles CORS, rate limiting, request forwarding.
-- Go Gateway (`main.go`): Reverse proxies to downstream services (`USER_SERVICE_URL`, `GUILD_SERVICE_URL`).
-- Downstream Services: User Service (default `http://discocord_us:8081`) and Guild Service (default `http://discocord_gs:8082`).
+- Go Gateway (`main.go`): Reverse proxies to downstream services (`USER_SERVICE_URL`, `GUILD_SERVICE_URL`, `CHAT_SERVICE_URL`).
+- Downstream Services: User Service (default `http://discocord_us:8081`), Guild Service (default `http://discocord_gs:8082`), and Chat Service (default `http://discocord_cs:8083`).
 
 **Key Features**
 - Reverse proxy via NGINX (`nginx/nginx.conf`).
@@ -40,6 +40,7 @@
 - Optional: set downstream service URLs via environment or `.env`:
   - `USER_SERVICE_URL=http://discocord_us:8081`
   - `GUILD_SERVICE_URL=http://discocord_gs:8082`
+  - `CHAT_SERVICE_URL=http://discocord_cs:8083`
 - Start:
   - `docker compose up -d --build`
   - Optionally scale the gateway: `docker compose up -d --build --scale gateway=2`
