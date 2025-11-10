@@ -55,6 +55,8 @@ func main() {
 	router.Any("/channels/:id", reverseProxy(chatServiceURL))
 	router.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
 	router.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
+	router.GET("/attachments/*proxyPath", reverseProxy(chatServiceURL))
+	router.HEAD("/attachments/*proxyPath", reverseProxy(chatServiceURL))
 
 	// Future services (guilds, etc.) - to be implemented
 	router.Any("/guild-assets/*filepath", reverseProxy(guildServiceURL))
