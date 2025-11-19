@@ -49,6 +49,7 @@ func main() {
 	// Forward all /users requests to the user service
 	router.Any("/users", reverseProxy(userServiceURL))
 	router.Any("/users/:id", reverseProxy(userServiceURL))
+	router.Any("/users/:id/*proxyPath", reverseProxy(userServiceURL))
 
 	// Chat service routes (channels, messages)
 	router.Any("/channels", reverseProxy(chatServiceURL))
