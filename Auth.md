@@ -28,7 +28,7 @@ File: `main.go`
 - New envs read in `main()`:
   - `CLERK_SECRET_KEY` (required). Gateway refuses to start without it.
   - `CLERK_API_URL` (optional, defaults to `https://api.clerk.com`). Trailing slash is trimmed.
-  - These are used to call Clerk’s backend token verification endpoint.
+  - `CLERK_JWKS_URL` (optional). If provided, the gateway will try verifying JWTs locally against this JWKS before falling back to Clerk’s backend verify.
 
 ### Auth Middleware
 
@@ -50,9 +50,9 @@ Functions at the bottom of `main.go`:
   2) **Protected routes**:
      - Reads `Authorization` header.
      - Calls `validateWithClerk(header, cfg)`:
-       - Extracts the Bearer token.
-       - Delegates validation to Clerk via the backend API (see below).
-       - Extracts the authenticated user ID (prefers `claims.sub`; falls back to `user_id`).
+        - Extracts the Bearer token.
+        - First tries to validate via JWKS (if `CLERK_JWKS_URL` is set); if that fails or is not set, falls back to Clerk’s backend verify endpoint.
+        - Extracts the authenticated user ID (prefers `claims.sub`; falls back to `user_id`).
      - On error:
        - Returns `401 Unauthorized` with a JSON error and aborts the request.
      - On success:
@@ -74,9 +74,10 @@ Functions at the bottom of `main.go`:
 
 - Steps:
   1) Calls `extractBearerToken` to parse `Authorization` header.
-  2) Calls `verifyWithClerkAPI(token, cfg)`:
-     - POSTs to Clerk’s `/v1/sessions/verify` with the token, using `CLERK_SECRET_KEY` (and optional `CLERK_API_URL`).
-     - Delegates token verification to Clerk and extracts `claims.sub` or `user_id`.
+  2) Calls `verifyWithClerk(token, cfg)`:
+     - If `CLERK_JWKS_URL` is set, first tries to validate the JWT locally using that JWKS.
+     - If JWKS validation is not configured or fails, falls back to Clerk’s `/v1/sessions/verify` with `CLERK_SECRET_KEY` (and optional `CLERK_API_URL`).
+     - Extracts `claims.sub` or `user_id`.
   3) Returns the extracted user ID as the authenticated identity.
 
 - Any parse/validation issue results in a 401 with an error like:

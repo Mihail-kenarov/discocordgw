@@ -13,7 +13,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MicahParks/keyfunc/v3"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 )
 
@@ -53,11 +55,16 @@ func main() {
 	if clerkAPIURL == "" {
 		clerkAPIURL = "https://api.clerk.com"
 	}
+	clerkJWKS := strings.TrimSpace(os.Getenv("CLERK_JWKS_URL"))
+	serviceToken := strings.TrimSpace(os.Getenv("SERVICE_API_TOKEN"))
 
 	authConfig := clerkConfig{
 		secretKey: clerkSecret,
 		apiURL:    strings.TrimSuffix(clerkAPIURL, "/"),
+		jwksURL:   clerkJWKS,
+		serviceToken: serviceToken,
 	}
+	authConfig.initJWKS()
 
 	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_us:8081")
 	guildServiceURL := getEnv("GUILD_SERVICE_URL", "http://discocord_gs:8082")
@@ -103,14 +110,42 @@ func getEnv(key, fallback string) string {
 }
 
 type clerkConfig struct {
-	secretKey string
-	apiURL    string
+	secretKey    string
+	apiURL       string
+	jwksURL      string
+	jwks         *keyfunc.JWKS
+	serviceToken string
+}
+
+// initJWKS loads the JWKS if CLERK_JWKS_URL is provided; failures are non-fatal (fallback is Clerk API verify).
+func (cfg *clerkConfig) initJWKS() {
+	if strings.TrimSpace(cfg.jwksURL) == "" {
+		return
+	}
+	jwks, err := keyfunc.Get(cfg.jwksURL, keyfunc.Options{})
+	if err != nil {
+		log.Printf("warning: failed to load Clerk JWKS: %v", err)
+		return
+	}
+	cfg.jwks = jwks
 }
 
 // authMiddleware validates a Bearer token using Clerk and injects the user ID.
 func authMiddleware(cfg clerkConfig) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if isPublicPath(c.FullPath(), c.Request.URL.Path) {
+			c.Next()
+			return
+		}
+
+		if cfg.serviceToken != "" && c.GetHeader("X-Service-Token") == cfg.serviceToken {
+			userID := strings.TrimSpace(c.GetHeader("X-User-ID"))
+			if userID == "" {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing user id for service call"})
+				return
+			}
+			c.Set("userID", userID)
+			c.Request.Header.Set("X-User-ID", userID)
 			c.Next()
 			return
 		}
@@ -141,7 +176,7 @@ func validateWithClerk(header string, cfg clerkConfig) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	userID, err := verifyWithClerkAPI(tokenString, cfg)
+	userID, err := verifyWithClerk(tokenString, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -164,6 +199,18 @@ func extractBearerToken(header string) (string, error) {
 		return "", errors.New("invalid Authorization header")
 	}
 	return token, nil
+}
+
+// verifyWithClerk tries JWKS (if configured) before falling back to Clerk API token verification.
+func verifyWithClerk(token string, cfg clerkConfig) (string, error) {
+	if cfg.jwks != nil {
+		subject, err := verifyWithJWKS(token, cfg)
+		if err == nil && subject != "" {
+			return subject, nil
+		}
+		// If JWKS validation failed, fall back to API to reduce auth outages.
+	}
+	return verifyWithClerkAPI(token, cfg)
 }
 
 // verifyWithClerkAPI delegates token verification to Clerk's backend API.
@@ -215,6 +262,36 @@ func verifyWithClerkAPI(token string, cfg clerkConfig) (string, error) {
 	}
 
 	return userID, nil
+}
+
+// verifyWithJWKS validates a JWT using the configured JWKS (if present) and returns the subject.
+func verifyWithJWKS(token string, cfg clerkConfig) (string, error) {
+	if cfg.jwks == nil {
+		return "", errors.New("jwks not configured")
+	}
+
+	parsed, err := jwt.Parse(token, cfg.jwks.Keyfunc)
+	if err != nil {
+		return "", fmt.Errorf("jwt verify failed: %w", err)
+	}
+	if !parsed.Valid {
+		return "", errors.New("invalid token")
+	}
+
+	if claims, ok := parsed.Claims.(jwt.MapClaims); ok {
+		if sub, ok := claims["sub"].(string); ok && strings.TrimSpace(sub) != "" {
+			return strings.TrimSpace(sub), nil
+		}
+	}
+
+	// Try RegisteredClaims for completeness.
+	if claims, ok := parsed.Claims.(*jwt.RegisteredClaims); ok && claims != nil {
+		if strings.TrimSpace(claims.Subject) != "" {
+			return strings.TrimSpace(claims.Subject), nil
+		}
+	}
+
+	return "", errors.New("token missing subject")
 }
 
 type clerkVerifyResponse struct {
