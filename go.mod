@@ -3,7 +3,6 @@ module discocord/discocord_gw
 go 1.25.1
 
 require (
-	github.com/clerk/clerk-sdk-go/v2 v2.0.0
 	github.com/gin-gonic/gin v1.11.0
 	github.com/joho/godotenv v1.5.1
 )

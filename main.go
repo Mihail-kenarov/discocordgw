@@ -1,9 +1,11 @@
 package main
 
 import (
-	"context"
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httputil"
@@ -11,7 +13,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 )
@@ -53,12 +54,9 @@ func main() {
 		clerkAPIURL = "https://api.clerk.com"
 	}
 
-	clerkClient, err := newClerkClient(clerkSecret, clerkAPIURL)
-	if err != nil {
-		log.Fatalf("failed to initialize Clerk client: %v", err)
-	}
 	authConfig := clerkConfig{
-		client: clerkClient,
+		secretKey: clerkSecret,
+		apiURL:    strings.TrimSuffix(clerkAPIURL, "/"),
 	}
 
 	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_us:8081")
@@ -105,17 +103,8 @@ func getEnv(key, fallback string) string {
 }
 
 type clerkConfig struct {
-	client clerk.Client
-}
-
-func newClerkClient(secretKey, apiURL string) (clerk.Client, error) {
-	if strings.TrimSpace(secretKey) == "" {
-		return nil, errors.New("clerk secret key not provided")
-	}
-	opts := &clerk.ClientOptions{
-		APIURL: strings.TrimSuffix(apiURL, "/"),
-	}
-	return clerk.NewClient(secretKey, opts)
+	secretKey string
+	apiURL    string
 }
 
 // authMiddleware validates a Bearer token using Clerk and injects the user ID.
@@ -126,7 +115,7 @@ func authMiddleware(cfg clerkConfig) gin.HandlerFunc {
 			return
 		}
 
-		userID, err := validateWithClerk(c.Request.Context(), c.GetHeader("Authorization"), cfg)
+		userID, err := validateWithClerk(c.GetHeader("Authorization"), cfg)
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			return
@@ -147,12 +136,12 @@ func isPublicPath(fullPath, rawPath string) bool {
 	return path == "/"
 }
 
-func validateWithClerk(ctx context.Context, header string, cfg clerkConfig) (string, error) {
+func validateWithClerk(header string, cfg clerkConfig) (string, error) {
 	tokenString, err := extractBearerToken(header)
 	if err != nil {
 		return "", err
 	}
-	userID, err := verifyWithClerkSDK(ctx, tokenString, cfg)
+	userID, err := verifyWithClerkAPI(tokenString, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -177,30 +166,63 @@ func extractBearerToken(header string) (string, error) {
 	return token, nil
 }
 
-// verifyWithClerkSDK delegates token verification to Clerk's Go SDK.
-func verifyWithClerkSDK(ctx context.Context, token string, cfg clerkConfig) (string, error) {
-	if cfg.client == nil {
-		return "", errors.New("clerk client not configured")
+// verifyWithClerkAPI delegates token verification to Clerk's backend API.
+func verifyWithClerkAPI(token string, cfg clerkConfig) (string, error) {
+	if strings.TrimSpace(cfg.secretKey) == "" {
+		return "", errors.New("clerk secret key not configured")
 	}
 
-	claims, err := cfg.client.VerifyToken(ctx, &clerk.VerifyTokenParams{Token: token})
+	payload, err := json.Marshal(map[string]string{"token": token})
+	if err != nil {
+		return "", fmt.Errorf("clerk verify marshal failed: %w", err)
+	}
+
+	endpoint := fmt.Sprintf("%s/v1/sessions/verify", cfg.apiURL)
+	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return "", fmt.Errorf("clerk verify request build failed: %w", err)
+	}
+
+	req.Header.Set("Authorization", "Bearer "+cfg.secretKey)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("clerk verify failed: %w", err)
 	}
-	if claims == nil {
-		return "", errors.New("clerk verify returned no claims")
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("clerk verify failed: status %d", resp.StatusCode)
 	}
 
-	userID := strings.TrimSpace(claims.Subject)
-	if userID == "" && claims.Claims != nil {
-		if sub, ok := claims.Claims["sub"].(string); ok {
-			userID = strings.TrimSpace(sub)
-		}
-		if userID == "" {
-			if uid, ok := claims.Claims["user_id"].(string); ok {
-				userID = strings.TrimSpace(uid)
-			}
-		}
+	var parsed clerkVerifyResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return "", fmt.Errorf("clerk verify parse failed: %w", err)
 	}
+
+	userID := strings.TrimSpace(parsed.Claims.Sub)
+	if userID == "" {
+		userID = strings.TrimSpace(parsed.UserID)
+	}
+	if userID == "" {
+		userID = strings.TrimSpace(parsed.Session.UserID)
+	}
+	if userID == "" {
+		return "", errors.New("clerk verify missing user id")
+	}
+
 	return userID, nil
+}
+
+type clerkVerifyResponse struct {
+	Claims struct {
+		Sub string `json:"sub"`
+	} `json:"claims"`
+	UserID  string `json:"user_id"`
+	Session struct {
+		UserID string `json:"user_id"`
+	} `json:"session"`
 }
