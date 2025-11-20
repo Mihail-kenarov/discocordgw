@@ -23,12 +23,12 @@ The goal: **only the gateway deals with auth**, so individual services stay simp
 
 File: `main.go`
 
-### Gateway Auth (Clerk backend verification)
+### Gateway Auth (Clerk SDK verification)
 
 - New envs read in `main()`:
   - `CLERK_SECRET_KEY` (required). Gateway refuses to start without it.
   - `CLERK_API_URL` (optional, defaults to `https://api.clerk.com`). Trailing slash is trimmed.
-  - These are assembled into `clerkConfig{secretKey, apiURL}`.
+  - These are used to construct a Clerk client via the Clerk Go SDK (`clerk.NewClient`).
 
 ### Auth Middleware
 
@@ -51,7 +51,7 @@ Functions at the bottom of `main.go`:
      - Reads `Authorization` header.
      - Calls `validateWithClerk(header, cfg)`:
        - Extracts the Bearer token.
-       - Delegates validation to Clerk’s backend API (see below).
+       - Delegates validation to Clerk via the Go SDK (see below).
        - Extracts the authenticated user ID (prefers `claims.sub`; falls back to `user_id`).
      - On error:
        - Returns `401 Unauthorized` with a JSON error and aborts the request.
@@ -74,11 +74,9 @@ Functions at the bottom of `main.go`:
 
 - Steps:
   1) Calls `extractBearerToken` to parse `Authorization` header.
-  2) Calls `verifyWithClerkAPI(token, cfg)`:
-     - Sends `POST <CLERK_API_URL>/v1/sessions/verify` with JSON `{"token": "<token>"}`.
-     - Uses `Authorization: Bearer <CLERK_SECRET_KEY>` when calling Clerk.
-     - Expects a 200 response from Clerk; anything else is an auth failure.
-     - Parses the response and extracts `claims.sub` or `user_id`.
+  2) Calls `verifyWithClerkSDK(token, cfg)`:
+     - Uses the Clerk Go SDK client (built with `CLERK_SECRET_KEY` and optional `CLERK_API_URL`).
+     - Delegates token verification to Clerk and extracts `claims.sub` or `user_id`.
   3) Returns the extracted user ID as the authenticated identity.
 
 - Any parse/validation issue results in a 401 with an error like:
