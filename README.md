@@ -7,6 +7,7 @@
 - Downstream Services: User Service (default `http://discocord_us:8081`), Guild Service (default `http://discocord_gs:8082`), and Chat Service (default `http://discocord_cs:8083`).
 
 **Key Features**
+- No authentication enforced yet; the gateway simply proxies requests downstream.
 - Reverse proxy via NGINX (`nginx/nginx.conf`).
 - Basic load balancing via container scaling of the Go gateway behind NGINX.
 - Rate limiting: 20 requests/second per client IP (burst 40) in NGINX.
