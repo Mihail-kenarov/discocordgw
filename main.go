@@ -113,7 +113,7 @@ type clerkConfig struct {
 	secretKey    string
 	apiURL       string
 	jwksURL      string
-	jwks         *keyfunc.JWKS
+	jwks         keyfunc.Keyfunc
 	serviceToken string
 }
 
@@ -122,7 +122,7 @@ func (cfg *clerkConfig) initJWKS() {
 	if strings.TrimSpace(cfg.jwksURL) == "" {
 		return
 	}
-	jwks, err := keyfunc.Get(cfg.jwksURL, keyfunc.Options{})
+	jwks, err := keyfunc.NewDefault([]string{cfg.jwksURL})
 	if err != nil {
 		log.Printf("warning: failed to load Clerk JWKS: %v", err)
 		return
