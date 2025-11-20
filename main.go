@@ -1,13 +1,17 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 )
 
@@ -39,12 +43,18 @@ func main() {
 		fmt.Printf("warning: could not load .env file: %v\n", err)
 	}
 
+	authSecret := os.Getenv("AUTH_JWT_SECRET")
+	if strings.TrimSpace(authSecret) == "" {
+		log.Fatal("AUTH_JWT_SECRET env var is required for gateway auth")
+	}
+
 	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_us:8081")
 	guildServiceURL := getEnv("GUILD_SERVICE_URL", "http://discocord_gs:8082")
 	chatServiceURL := getEnv("CHAT_SERVICE_URL", "http://discocord_cs:8083")
 
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
+	router.Use(authMiddleware(authSecret))
 
 	// Forward all /users requests to the user service
 	router.Any("/users", reverseProxy(userServiceURL))
@@ -79,4 +89,74 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// authMiddleware validates a Bearer JWT using the provided secret and injects the user ID.
+func authMiddleware(secret string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if isPublicPath(c.FullPath(), c.Request.URL.Path) {
+			c.Next()
+			return
+		}
+
+		userID, err := validateAuthorization(c.GetHeader("Authorization"), secret)
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			return
+		}
+
+		// Pass the authenticated user ID downstream; services should trust this header.
+		c.Set("userID", userID)
+		c.Request.Header.Set("X-User-ID", userID)
+		c.Next()
+	}
+}
+
+func isPublicPath(fullPath, rawPath string) bool {
+	path := fullPath
+	if path == "" {
+		path = rawPath
+	}
+	return path == "/"
+}
+
+func validateAuthorization(header, secret string) (string, error) {
+	tokenString, err := extractBearerToken(header)
+	if err != nil {
+		return "", err
+	}
+
+	token, err := jwt.ParseWithClaims(tokenString, &jwt.RegisteredClaims{}, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method %s", token.Header["alg"])
+		}
+		return []byte(secret), nil
+	})
+	if err != nil {
+		return "", errors.New("invalid token")
+	}
+
+	claims, ok := token.Claims.(*jwt.RegisteredClaims)
+	if !ok || !token.Valid {
+		return "", errors.New("invalid token claims")
+	}
+	if claims.Subject == "" {
+		return "", errors.New("token missing subject")
+	}
+	return claims.Subject, nil
+}
+
+func extractBearerToken(header string) (string, error) {
+	if header == "" {
+		return "", errors.New("missing Authorization header")
+	}
+	parts := strings.SplitN(header, " ", 2)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return "", errors.New("invalid Authorization header")
+	}
+	token := strings.TrimSpace(parts[1])
+	if token == "" {
+		return "", errors.New("invalid Authorization header")
+	}
+	return token, nil
 }
