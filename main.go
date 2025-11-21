@@ -59,7 +59,7 @@ func main() {
 	router.GET("/attachments/*proxyPath", reverseProxy(chatServiceURL))
 	router.HEAD("/attachments/*proxyPath", reverseProxy(chatServiceURL))
 
-	// Future services (guilds, etc.) - to be implemented
+	// Guild services
 	router.Any("/guild-assets/*filepath", reverseProxy(guildServiceURL))
 	router.Any("/guilds", reverseProxy(guildServiceURL))
 	router.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
