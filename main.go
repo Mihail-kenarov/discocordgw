@@ -1,3 +1,4 @@
+// main.go
 package main
 
 import (
@@ -6,7 +7,10 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strings"
 
+	clerk "github.com/clerk/clerk-sdk-go/v2"
+	"github.com/clerk/clerk-sdk-go/v2/jwt"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 )
@@ -22,10 +26,8 @@ func reverseProxy(target string) gin.HandlerFunc {
 
 		proxy := httputil.NewSingleHostReverseProxy(remote)
 
-		// Log which path and method are being proxied
 		fmt.Printf("Proxying %s request to %s\n", c.Request.Method, remote)
 
-		// Update the request before sending it
 		c.Request.URL.Host = remote.Host
 		c.Request.URL.Scheme = remote.Scheme
 		c.Request.Host = remote.Host
@@ -34,10 +36,38 @@ func reverseProxy(target string) gin.HandlerFunc {
 	}
 }
 
+// ClerkAuthMiddleware verifies Clerk session tokens from Authorization headers
+func ClerkAuthMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.URL.Path == "/" || strings.HasPrefix(c.Request.URL.Path, "/nginx/healthz") {
+			c.Next()
+			return
+		}
+
+		authHeader := c.GetHeader("Authorization")
+		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Missing or invalid Authorization header"})
+			return
+		}
+
+		token := strings.TrimPrefix(authHeader, "Bearer ")
+		claims, err := jwt.Verify(c.Request.Context(), &jwt.VerifyParams{Token: token})
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid token: " + err.Error()})
+			return
+		}
+
+		c.Request.Header.Set("X-User-ID", claims.Subject)
+		c.Next()
+	}
+}
+
 func main() {
 	if err := godotenv.Load(); err != nil {
 		fmt.Printf("warning: could not load .env file: %v\n", err)
 	}
+
+	clerk.SetKey(os.Getenv("CLERK_SECRET_KEY"))
 
 	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_us:8081")
 	guildServiceURL := getEnv("GUILD_SERVICE_URL", "http://discocord_gs:8082")
@@ -46,32 +76,32 @@ func main() {
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
 
-	// Forward all /users requests to the user service
+	// Unauthenticated user service routes
 	router.Any("/users", reverseProxy(userServiceURL))
 	router.Any("/users/:id", reverseProxy(userServiceURL))
 	router.Any("/users/:id/*proxyPath", reverseProxy(userServiceURL))
-
-	// Chat service routes (channels, messages)
-	router.Any("/channels", reverseProxy(chatServiceURL))
-	router.Any("/channels/:id", reverseProxy(chatServiceURL))
-	router.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
-	router.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
-	router.GET("/attachments/*proxyPath", reverseProxy(chatServiceURL))
-	router.HEAD("/attachments/*proxyPath", reverseProxy(chatServiceURL))
-
-	// Guild services
-	router.Any("/guild-assets/*filepath", reverseProxy(guildServiceURL))
-	router.Any("/guilds", reverseProxy(guildServiceURL))
-	router.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
-	router.Any("/my/guilds", reverseProxy(guildServiceURL))
-	router.Any("/my/guilds/*proxyPath", reverseProxy(guildServiceURL))
 
 	// Health check
 	router.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "API Gateway is running"})
 	})
 
-	router.Run(":8080") // Gateway on port 8080
+	// Authenticated routes
+	auth := router.Group("/")
+	auth.Use(ClerkAuthMiddleware())
+
+	auth.Any("/guilds", reverseProxy(guildServiceURL))
+	auth.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
+	auth.Any("/my/guilds", reverseProxy(guildServiceURL))
+	auth.Any("/my/guilds/*proxyPath", reverseProxy(guildServiceURL))
+	auth.Any("/channels", reverseProxy(chatServiceURL))
+	auth.Any("/channels/:id", reverseProxy(chatServiceURL))
+	auth.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
+	auth.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
+	auth.GET("/attachments/*proxyPath", reverseProxy(chatServiceURL))
+	auth.HEAD("/attachments/*proxyPath", reverseProxy(chatServiceURL))
+
+	router.Run(":8080")
 }
 
 func getEnv(key, fallback string) string {
