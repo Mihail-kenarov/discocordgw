@@ -40,13 +40,17 @@ func reverseProxy(target string) gin.HandlerFunc {
 // ClerkAuthMiddleware verifies Clerk session tokens from Authorization headers
 func ClerkAuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.Request.URL.Path == "/" || strings.HasPrefix(c.Request.URL.Path, "/nginx/healthz") {
+		path := c.Request.URL.Path
+		fmt.Println("[Auth] Incoming request:", path)
+
+		if path == "/" || strings.HasPrefix(path, "/nginx/healthz") {
 			c.Next()
 			return
 		}
 
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+			fmt.Println("[Auth] Missing or invalid Authorization header")
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Missing or invalid Authorization header"})
 			return
 		}
@@ -54,10 +58,12 @@ func ClerkAuthMiddleware() gin.HandlerFunc {
 		token := strings.TrimPrefix(authHeader, "Bearer ")
 		claims, err := jwt.Verify(c.Request.Context(), &jwt.VerifyParams{Token: token})
 		if err != nil {
+			fmt.Println("[Auth] Token verification failed:", err)
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid token: " + err.Error()})
 			return
 		}
 
+		fmt.Println("[Auth] Token verified for user:", claims.Subject)
 		c.Request.Header.Set("X-User-ID", claims.Subject)
 		c.Next()
 	}
