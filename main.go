@@ -99,6 +99,7 @@ func main() {
 
 	auth.Any("/guilds", reverseProxy(guildServiceURL))
 	auth.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
+	auth.Any("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
 	auth.Any("/my/guilds", reverseProxy(guildServiceURL))
 	auth.Any("/my/guilds/*proxyPath", reverseProxy(guildServiceURL))
 	auth.Any("/channels", reverseProxy(chatServiceURL))
