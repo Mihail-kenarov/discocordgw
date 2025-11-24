@@ -83,6 +83,10 @@ func main() {
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
 
+	// Public assets (icons, etc.) from guild service
+	router.GET("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
+	router.HEAD("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
+
 	// Health check
 	router.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "API Gateway is running"})
@@ -98,7 +102,6 @@ func main() {
 
 	auth.Any("/guilds", reverseProxy(guildServiceURL))
 	auth.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
-	auth.Any("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
 	auth.Any("/my/guilds", reverseProxy(guildServiceURL))
 	auth.Any("/my/guilds/*proxyPath", reverseProxy(guildServiceURL))
 	auth.Any("/channels", reverseProxy(chatServiceURL))
