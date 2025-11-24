@@ -86,6 +86,8 @@ func main() {
 	// Public assets (icons, etc.) from guild service
 	router.GET("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
 	router.HEAD("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
+	router.Any("/users", reverseProxy(userServiceURL))
+	router.Any("/users/*proxyPath", reverseProxy(userServiceURL))
 
 	// Health check
 	router.GET("/", func(c *gin.Context) {
@@ -97,9 +99,6 @@ func main() {
 	auth.Use(ClerkAuthMiddleware())
 
 	// User service (authenticated so we can inject the subject)
-	auth.Any("/users", reverseProxy(userServiceURL))
-	auth.Any("/users/*proxyPath", reverseProxy(userServiceURL))
-
 	auth.Any("/guilds", reverseProxy(guildServiceURL))
 	auth.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
 	auth.Any("/my/guilds", reverseProxy(guildServiceURL))
