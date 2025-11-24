@@ -83,11 +83,6 @@ func main() {
 	router := gin.Default()
 	router.RedirectTrailingSlash = false
 
-	// Unauthenticated user service routes
-	router.Any("/users", reverseProxy(userServiceURL))
-	router.Any("/users/:id", reverseProxy(userServiceURL))
-	router.Any("/users/:id/*proxyPath", reverseProxy(userServiceURL))
-
 	// Health check
 	router.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "API Gateway is running"})
@@ -96,6 +91,10 @@ func main() {
 	// Authenticated routes
 	auth := router.Group("/")
 	auth.Use(ClerkAuthMiddleware())
+
+	// User service (authenticated so we can inject the subject)
+	auth.Any("/users", reverseProxy(userServiceURL))
+	auth.Any("/users/*proxyPath", reverseProxy(userServiceURL))
 
 	auth.Any("/guilds", reverseProxy(guildServiceURL))
 	auth.Any("/guilds/*proxyPath", reverseProxy(guildServiceURL))
