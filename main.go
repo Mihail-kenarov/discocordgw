@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	clerk "github.com/clerk/clerk-sdk-go/v2"
 	"github.com/clerk/clerk-sdk-go/v2/jwt"
@@ -56,7 +57,10 @@ func ClerkAuthMiddleware() gin.HandlerFunc {
 		}
 
 		token := strings.TrimPrefix(authHeader, "Bearer ")
-		claims, err := jwt.Verify(c.Request.Context(), &jwt.VerifyParams{Token: token})
+		claims, err := jwt.Verify(c.Request.Context(), &jwt.VerifyParams{
+			Token:  token,
+			Leeway: 10 * time.Second,
+		})
 		if err != nil {
 			fmt.Println("[Auth] Token verification failed:", err)
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Invalid token: " + err.Error()})
