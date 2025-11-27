@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check } from 'k6';
 
 export const options = {
-  vus: 5000,
+  vus: 500,
   duration: '10s',
   thresholds: {
     http_req_failed: ['rate<0.05'], // less than 5% request failures

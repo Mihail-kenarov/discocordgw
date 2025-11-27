@@ -90,6 +90,9 @@ func main() {
 	// Public assets (icons, etc.) from guild service
 	router.GET("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
 	router.HEAD("/guild-assets/*proxyPath", reverseProxy(guildServiceURL))
+	// Attachments need to be publicly readable so images load without auth headers
+	router.GET("/attachments/*proxyPath", reverseProxy(chatServiceURL))
+	router.HEAD("/attachments/*proxyPath", reverseProxy(chatServiceURL))
 	router.Any("/users", reverseProxy(userServiceURL))
 	router.Any("/users/*proxyPath", reverseProxy(userServiceURL))
 
@@ -111,8 +114,6 @@ func main() {
 	auth.Any("/channels/:id", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
-	auth.GET("/attachments/*proxyPath", reverseProxy(chatServiceURL))
-	auth.HEAD("/attachments/*proxyPath", reverseProxy(chatServiceURL))
 
 	router.Run(":8080")
 }
