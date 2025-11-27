@@ -16,11 +16,11 @@ export const options = {
 
 export default function (data) {
   const token = data.token;
-  const channelId = __ENV.CHAT_TEST_CHANNEL_ID || __ENV.TEST_CHANNEL_ID;
+  const channelId = __ENV.TEST_CHANNEL_ID;
   const authorId = __ENV.CLERK_TEST_USER_ID;
 
   if (!channelId) {
-    throw new Error("CHAT_TEST_CHANNEL_ID or TEST_CHANNEL_ID env var required");
+    throw new Error("TEST_CHANNEL_ID env var required");
   }
   if (!authorId) {
     throw new Error("CLERK_TEST_USER_ID env var required");
