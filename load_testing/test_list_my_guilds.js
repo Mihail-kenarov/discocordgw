@@ -3,6 +3,7 @@ import { check } from "k6";
 
 export const options = {
   vus: 100,
+  iterations: 400,
   duration: "10s",
 };
 

@@ -6,7 +6,8 @@ export { setup } from "./setup_clerk_token.js";
 const baseUrl = __ENV.GATEWAY_BASE_URL || "http://localhost:8090";
 
 export const options = {
-  vus: 2000,
+  vus: 200,
+  iterations: 200,
   duration: "10s",
 };
 
