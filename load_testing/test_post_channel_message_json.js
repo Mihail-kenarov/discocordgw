@@ -1,18 +1,36 @@
 import http from "k6/http";
 import { check } from "k6";
-
 export { setup } from "./setup_clerk_token.js";
+
+// The initial load test did not meet the NFR target of sustaining 5000 requests per second. 
+// The system stabilized at roughly 1880 requests per second and exceeded latency and 
+// error thresholds when pushed beyond that limit. This confirms the NFR acts as
+// a stretch performance goal requiring optimization and scaling work rather than
+// a guarantee the current implementation already meets it. Future work will focus 
+// on vertical and horizontal scaling, caching strategy, database
+// optimization, and reducing overhead in authentication and message persistence.
+
 
 const baseUrl = __ENV.GATEWAY_BASE_URL || "http://localhost:8090";
 
 export const options = {
   scenarios: {
-    postChannelMessages: {
+    messaging_throughput_test: {
+      executor: "constant-arrival-rate",
+      rate: 5000,                // aligns with NFR: 5000 req/sec
+      timeUnit: "1s",
+      duration: "15s",           // aligns with acceptance test window
+      preAllocatedVUs: 500,      // buffer VUs to hit target rate
+      maxVUs: 2000,              // autoscale if requests slow down
       startTime: "3s",
-      executor: "constant-vus",
-      vus: 1500,
-      duration: "10s",
     },
+  },
+  thresholds: {
+    http_req_failed: ["rate<=0.005"],          // ≤ 0.5 percent errors allowed
+    http_req_duration: [
+      "p(95)<=2000",                            // ≤ 2s p95 response time
+      "p(99)<=4000",                            // ≤ 4s p99 response time
+    ],
   },
 };
 
@@ -21,16 +39,13 @@ export default function (data) {
   const channelId = __ENV.TEST_CHANNEL_ID;
   const authorId = __ENV.CLERK_TEST_USER_ID;
 
-  if (!channelId) {
-    throw new Error("TEST_CHANNEL_ID env var required");
-  }
-  if (!authorId) {
-    throw new Error("CLERK_TEST_USER_ID env var required");
+  if (!channelId || !authorId) {
+    throw new Error("TEST_CHANNEL_ID and CLERK_TEST_USER_ID env vars required.");
   }
 
   const payload = JSON.stringify({
     author_id: authorId,
-    content: `k6-json-message-${__VU}-${__ITER}-${Date.now()}`,
+    content: `msg-${__VU}-${__ITER}-${Date.now()}`,
   });
 
   const res = http.post(
@@ -45,10 +60,6 @@ export default function (data) {
   );
 
   check(res, {
-    "json message sent": (r) => r.status === 201 || r.status === 200,
+    "message created": (r) => r.status === 201 || r.status === 200,
   });
-
-  const bodyLength = res.body ? res.body.length : 0;
-
-  console.log("JSON message status:", res.status, "body length:", bodyLength);
 }
