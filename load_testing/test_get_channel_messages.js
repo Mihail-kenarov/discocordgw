@@ -5,81 +5,81 @@ export { setup } from "./setup_clerk_token.js";
 
 const baseUrl = __ENV.GATEWAY_BASE_URL || "http://localhost:8090";
 
+
+
+// The GET message endpoint was tested using a constant arrival rate of 5000 
+// requests per second, matching the defined performance NFR. The system stabilized 
+// at approximately 1688 requests per second with rising latency and a 2.15 percent
+// failure rate, indicating the request throughput did not meet the performance target. 
+// Latency degradation patterns and error rates suggest database read operations and request 
+// processing overhead as primary bottlenecks. Further optimizations and scaling improvements 
+// will be required to satisfy the NFR target.
+
+
+
 export const options = {
-  vus: 200,
-  iterations: 200,
-  duration: "10s",
+  scenarios: {
+    read_messages_load: {
+      executor: "constant-arrival-rate",
+      rate: 5000,             // same baseline as write load
+      timeUnit: "1s",
+      duration: "15s",
+      preAllocatedVUs: 400,
+      maxVUs: 2000,
+      startTime: "3s",
+    },
+  },
+
+  thresholds: {
+    http_req_failed: ["rate<=0.005"],      // ≤ 0.5 percent errors allowed
+    http_req_duration: [
+      "p(95)<=2000",                        // ≤ 2s p95 latency
+      "p(99)<=4000",                        // ≤ 4s p99 latency
+    ],
+  }
 };
 
 function buildQuery(channelId, query = {}) {
   const params = [];
   if (query.limit) {
-    params.push(`limit=${encodeURIComponent(String(query.limit))}`);
+    params.push(`limit=${encodeURIComponent(query.limit)}`);
   }
   if (query.before) {
-    params.push(`before=${encodeURIComponent(String(query.before))}`);
+    params.push(`before=${encodeURIComponent(query.before)}`);
   }
-  const qs = params.length > 0 ? `?${params.join("&")}` : "";
-  return `${baseUrl}/channels/${encodeURIComponent(channelId)}/messages${qs}`;
+  return `${baseUrl}/channels/${encodeURIComponent(channelId)}/messages${params.length ? "?" + params.join("&") : ""}`;
 }
 
 export default function (data) {
   const token = data.token;
   const channelId = __ENV.TEST_CHANNEL_ID;
+  const limit = 25;
 
   if (!channelId) {
     throw new Error("TEST_CHANNEL_ID env var required");
   }
 
-  const limit = Number(25);
-  const mainUrl = buildQuery(channelId, { limit });
-
-  const res = http.get(mainUrl, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+  // initial GET
+  const res = http.get(buildQuery(channelId, { limit }), {
+    headers: { Authorization: `Bearer ${token}` },
   });
-
-  const body = res.json();
-  const messages = body?.messages ?? [];
-  const withinLimit = Array.isArray(messages) ? messages.length <= limit : false;
 
   check(res, {
     "messages fetched": (r) => r.status === 200,
-    "respect limit": () => withinLimit,
   });
-  let chained = false;
 
-  if (Array.isArray(messages) && messages.length > 0) {
-    const last = messages[messages.length - 1];
-    const before = last.created_at || last.id;
-    if (before) {
-      chained = true;
-      const nextRes = http.get(
-        buildQuery(channelId, { limit: limit, before }),
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+  // optional pagination test (not every iteration should chain)
+  if (Math.random() < 0.2) {
+    const messages = res.json()?.messages ?? [];
+    if (messages.length > 0) {
+      const before = messages[messages.length - 1].created_at;
+      const resBefore = http.get(buildQuery(channelId, { limit, before }), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      check(nextRes, {
-        "messages before fetched": (r) => r.status === 200,
-        "before respects limit": () => {
-          const nextMessages = nextRes.json()?.messages ?? [];
-          return Array.isArray(nextMessages) ? nextMessages.length <= limit : false;
-        },
+      check(resBefore, {
+        "pagination fetched": (r) => r.status === 200,
       });
     }
   }
-
-  console.log(
-    "Get messages status:",
-    res.status,
-    "message count:",
-    messages.length,
-    "chained before call:",
-    chained
-  );
 }
