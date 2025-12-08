@@ -50,13 +50,20 @@ func ClerkAuthMiddleware() gin.HandlerFunc {
 		}
 
 		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-			fmt.Println("[Auth] Missing or invalid Authorization header")
+		var token string
+		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
+			token = strings.TrimPrefix(authHeader, "Bearer ")
+		} else {
+			// Fallback to query param "token" (common for WebSockets)
+			token = c.Query("token")
+		}
+
+		if token == "" {
+			fmt.Println("[Auth] Missing or invalid Authorization header or token query param")
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Missing or invalid Authorization header"})
 			return
 		}
 
-		token := strings.TrimPrefix(authHeader, "Bearer ")
 		claims, err := jwt.Verify(c.Request.Context(), &jwt.VerifyParams{
 			Token:  token,
 			Leeway: 10 * time.Second,
@@ -112,6 +119,7 @@ func main() {
 	auth.Any("/my/guilds/*proxyPath", reverseProxy(guildServiceURL))
 	auth.Any("/channels", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id", reverseProxy(chatServiceURL))
+	auth.Any("/channels/:id/ws", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
 
