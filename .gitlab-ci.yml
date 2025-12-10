@@ -173,6 +173,16 @@ kubernetes:
       } else {
         Write-Host "Minikube is already running."
       }
+      minikube update-context
+      # Wait for API server to be ready
+      $ready = $false
+      for ($i=0; $i -lt 10; $i++) {
+        kubectl get nodes
+        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        Write-Host "Waiting for API server..."
+        Start-Sleep -Seconds 5
+      }
+      if (-not $ready) { throw "Kubernetes API server is not reachable" }
     - (Get-Content deployment.yml) -replace 'CLERK_SECRET_KEY', $env:CLERK_SECRET_KEY | Set-Content deployment.yml
     - kubectl apply -f rabbitmq.yaml --validate=false
     - kubectl apply -f deployment.yml --validate=false
