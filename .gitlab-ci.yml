@@ -174,4 +174,5 @@ kubernetes:
         Write-Host "Minikube is already running."
       }
     - (Get-Content deployment.yml) -replace 'CLERK_SECRET_KEY', $env:CLERK_SECRET_KEY | Set-Content deployment.yml
+    - kubectl apply -f rabbitmq.yaml
     - kubectl apply -f deployment.yml
