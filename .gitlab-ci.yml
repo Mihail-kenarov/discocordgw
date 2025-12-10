@@ -166,7 +166,6 @@ kubernetes:
   stage: kubernetes
   script:
     - minikube update-context
-    - kubectl config set-cluster minikube --insecure-skip-tls-verify=true
     - (Get-Content deployment.yml) -replace 'CLERK_SECRET_KEY', $env:CLERK_SECRET_KEY | Set-Content deployment.yml
-    - kubectl apply -f rabbitmq.yaml --validate=false
-    - kubectl apply -f deployment.yml --validate=false
+    - minikube kubectl -- apply -f rabbitmq.yaml --validate=false
+    - minikube kubectl -- apply -f deployment.yml --validate=false
