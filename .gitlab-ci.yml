@@ -165,43 +165,7 @@ dockerhub_push:
 kubernetes:
   stage: kubernetes
   script:
-    - |
-      $job = Start-Job { minikube status --format='{{.Host}}' }
-      if (Wait-Job $job -Timeout 20) {
-        $minikubeStatus = Receive-Job $job
-      } else {
-        $minikubeStatus = "Timeout"
-        Stop-Job $job
-      }
-      Remove-Job $job -Force
-
-      if ($minikubeStatus -ne "Running") {
-        if ($minikubeStatus -eq "Timeout") {
-           Write-Host "Minikube status check timed out. Deleting to clean state..."
-           minikube delete
-        }
-        
-        Write-Host "Starting Minikube..."
-        minikube start
-        if ($LASTEXITCODE -ne 0) {
-          Write-Host "Minikube start failed with exit code $LASTEXITCODE. Attempting to delete and restart..."
-          minikube delete
-          minikube start
-          if ($LASTEXITCODE -ne 0) { throw "Minikube failed to start after delete and retry." }
-        }
-      } else {
-        Write-Host "Minikube is already running."
-      }
-      minikube update-context
-      # Wait for API server to be ready
-      $ready = $false
-      for ($i=0; $i -lt 10; $i++) {
-        kubectl get nodes
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-        Write-Host "Waiting for API server..."
-        Start-Sleep -Seconds 5
-      }
-      if (-not $ready) { throw "Kubernetes API server is not reachable" }
+    - minikube update-context
     - (Get-Content deployment.yml) -replace 'CLERK_SECRET_KEY', $env:CLERK_SECRET_KEY | Set-Content deployment.yml
     - kubectl apply -f rabbitmq.yaml --validate=false
     - kubectl apply -f deployment.yml --validate=false
