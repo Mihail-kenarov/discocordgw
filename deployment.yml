@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discocord-gw
+  labels:
+    app: discocord-gw
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discocord-gw
+  template:
+    metadata:
+      labels:
+        app: discocord-gw
+    spec:
+      containers:
+        - name: discocord-gw
+          image: mihailken/discocord_gw:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: CLERK_API_URL
+              value: "https://api.clerk.com"
+            - name: CLERK_SECRET_KEY
+              value: "CLERK_SECRET_KEY"
+            - name: USER_SERVICE_URL
+              value: "http://discocord-us:8081"
+            - name: GUILD_SERVICE_URL
+              value: "http://discocord-gs:8082"
+            - name: CHAT_SERVICE_URL
+              value: "http://discocord-cs:8083"
