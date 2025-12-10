@@ -166,10 +166,29 @@ kubernetes:
   stage: kubernetes
   script:
     - |
-      $minikubeStatus = minikube status --format='{{.Host}}'
+      $job = Start-Job { minikube status --format='{{.Host}}' }
+      if (Wait-Job $job -Timeout 20) {
+        $minikubeStatus = Receive-Job $job
+      } else {
+        $minikubeStatus = "Timeout"
+        Stop-Job $job
+      }
+      Remove-Job $job -Force
+
       if ($minikubeStatus -ne "Running") {
-        Write-Host "Minikube is not running. Starting Minikube..."
+        if ($minikubeStatus -eq "Timeout") {
+           Write-Host "Minikube status check timed out. Deleting to clean state..."
+           minikube delete
+        }
+        
+        Write-Host "Starting Minikube..."
         minikube start
+        if ($LASTEXITCODE -ne 0) {
+          Write-Host "Minikube start failed with exit code $LASTEXITCODE. Attempting to delete and restart..."
+          minikube delete
+          minikube start
+          if ($LASTEXITCODE -ne 0) { throw "Minikube failed to start after delete and retry." }
+        }
       } else {
         Write-Host "Minikube is already running."
       }
