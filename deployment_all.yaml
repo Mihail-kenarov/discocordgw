@@ -309,12 +309,12 @@ spec:
     spec:
       containers:
         - name: migrate
-          image: golang:1.25-alpine
+          image: mihailken/discocord_gs:latest
           command:
             [
               "sh",
               "-c",
-              'apk add --no-cache git && go install github.com/pressly/goose/v3/cmd/goose@latest &&  git clone https://gitlab.com/discocord/discocordgs.git /app_repo && cd /app_repo && /go/bin/goose -dir ./migrations postgres "$GOOSE_DBSTRING" up',
+              '/usr/local/bin/goose -dir ./migrations postgres "$GOOSE_DBSTRING" up',
             ]
           env:
             - name: GOOSE_DBSTRING
@@ -386,12 +386,12 @@ spec:
     spec:
       containers:
         - name: migrate
-          image: golang:1.25-alpine
+          image: mihailken/discocord_us:latest
           command:
             [
               "sh",
               "-c",
-              'apk add --no-cache git && go install github.com/pressly/goose/v3/cmd/goose@latest &&  git clone https://gitlab.com/discocord/discocordus.git /app_repo && cd /app_repo && /go/bin/goose -dir ./migrations postgres "$GOOSE_DBSTRING" up',
+              '/usr/local/bin/goose -dir ./migrations postgres "$GOOSE_DBSTRING" up',
             ]
           env:
             - name: GOOSE_DBSTRING

@@ -4,7 +4,6 @@ stages:
   - test_security
   - sonarReport
   - deploy
-  - kubernetes
 
 variables:
   GO_VERSION: "1.25.1"
@@ -160,12 +159,3 @@ dockerhub_push:
       docker build -t $versionedTag -t $latestTag .
       docker push $versionedTag
       docker push $latestTag
-
-# Kubernetes Stage
-kubernetes:
-  stage: kubernetes
-  script:
-    - minikube update-context
-    - (Get-Content deployment.yml) -replace 'CLERK_SECRET_KEY', $env:CLERK_SECRET_KEY | Set-Content deployment.yml
-    - minikube kubectl -- apply -f rabbitmq.yaml --validate=false
-    - minikube kubectl -- apply -f deployment.yml --validate=false
