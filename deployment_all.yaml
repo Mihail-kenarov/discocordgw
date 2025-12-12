@@ -1,0 +1,560 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-pvc
+  labels:
+    app: rabbitmq
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  labels:
+    app: rabbitmq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-management
+          ports:
+            - containerPort: 5672
+              name: amqp
+            - containerPort: 15672
+              name: management
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              value: "guest"
+            - name: RABBITMQ_DEFAULT_PASS
+              value: "guest"
+          volumeMounts:
+            - name: rabbitmq-data
+              mountPath: /var/lib/rabbitmq
+      volumes:
+        - name: rabbitmq-data
+          persistentVolumeClaim:
+            claimName: rabbitmq-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  labels:
+    app: rabbitmq
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - port: 5672
+      targetPort: 5672
+      name: amqp
+    - port: 15672
+      targetPort: 15672
+      name: management
+  type: ClusterIP
+---
+# ScyllaDB (CS Database)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cs-data-pvc
+  labels:
+    app: scylladb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cs-database
+  labels:
+    app: cs-database
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cs-database
+  template:
+    metadata:
+      labels:
+        app: cs-database
+    spec:
+      containers:
+        - name: scylladb
+          image: scylladb/scylla:latest
+          args: ["--smp", "1", "--memory", "1G"] # Tweak for minikube
+          ports:
+            - containerPort: 9042
+          volumeMounts:
+            - name: scylla-data
+              mountPath: /var/lib/scylla
+      volumes:
+        - name: scylla-data
+          persistentVolumeClaim:
+            claimName: cs-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cs-database
+  labels:
+    app: cs-database
+spec:
+  selector:
+    app: cs-database
+  ports:
+    - port: 9042
+      targetPort: 9042
+  type: ClusterIP
+---
+# Postgres (GS Database)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gs-pgdata-pvc
+  labels:
+    app: gs-database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gs-database
+  labels:
+    app: gs-database
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gs-database
+  template:
+    metadata:
+      labels:
+        app: gs-database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              value: "gs_secret"
+            - name: POSTGRES_DB
+              value: "postgres"
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: gs-pgdata-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gs-database
+  labels:
+    app: gs-database
+spec:
+  selector:
+    app: gs-database
+  ports:
+    - port: 5432
+      targetPort: 5432
+  type: ClusterIP
+---
+# Postgres (US Database)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: us-pgdata-pvc
+  labels:
+    app: us-database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: us-database
+  labels:
+    app: us-database
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: us-database
+  template:
+    metadata:
+      labels:
+        app: us-database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              value: "secret"
+            - name: POSTGRES_DB
+              value: "postgres"
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: us-pgdata-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: us-database
+  labels:
+    app: us-database
+spec:
+  selector:
+    app: us-database
+  ports:
+    - port: 5432
+      targetPort: 5432
+  type: ClusterIP
+---
+# Chat Service (CS)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discocord-cs
+  labels:
+    app: discocord-cs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discocord-cs
+  template:
+    metadata:
+      labels:
+        app: discocord-cs
+    spec:
+      containers:
+        - name: discocord-cs
+          image: mihailken/discocord_cs:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8083
+          env:
+            - name: SCYLLA_HOST
+              value: "cs-database"
+            - name: SCYLLA_PORT
+              value: "9042"
+            - name: RABBITMQ_URL
+              value: "amqp://guest:guest@rabbitmq:5672/"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discocord-cs
+  labels:
+    app: discocord-cs
+spec:
+  selector:
+    app: discocord-cs
+  ports:
+    - port: 8083
+      targetPort: 8083
+  type: ClusterIP
+---
+# Guild Service (GS) - Migrations and App
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gs-migration-job
+  labels:
+    app: discocord-gs-migration
+spec:
+  template:
+    spec:
+      containers:
+        - name: migrate
+          image: golang:1.25-alpine
+          command:
+            [
+              "sh",
+              "-c",
+              'apk add --no-cache git && go install github.com/pressly/goose/v3/cmd/goose@latest &&  git clone https://gitlab.com/discocord/discocordgs.git /app_repo && cd /app_repo && /go/bin/goose -dir ./migrations postgres "$GOOSE_DBSTRING" up',
+            ]
+          env:
+            - name: GOOSE_DBSTRING
+              value: "postgresql://postgres:gs_secret@gs-database:5432/postgres?sslmode=disable"
+      restartPolicy: OnFailure
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discocord-gs
+  labels:
+    app: discocord-gs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discocord-gs
+  template:
+    metadata:
+      labels:
+        app: discocord-gs
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: busybox
+          command:
+            [
+              "sh",
+              "-c",
+              "until nc -z gs-database 5432; do echo waiting for gs-database; sleep 2; done;",
+            ]
+      containers:
+        - name: discocord-gs
+          image: mihailken/discocord_gs:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8082
+          env:
+            - name: GOOSE_DBSTRING
+              value: "postgres://postgres:gs_secret@gs-database:5432/postgres?sslmode=disable"
+            - name: RABBITMQ_URL
+              value: "amqp://guest:guest@rabbitmq:5672/"
+            - name: USER_DELETED_QUEUE
+              value: "user_deleted"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discocord-gs
+  labels:
+    app: discocord-gs
+spec:
+  selector:
+    app: discocord-gs
+  ports:
+    - port: 8082
+      targetPort: 8082
+  type: ClusterIP
+---
+# User Service (US)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: us-migration-job
+  labels:
+    app: discocord-us-migration
+spec:
+  template:
+    spec:
+      containers:
+        - name: migrate
+          image: golang:1.25-alpine
+          command:
+            [
+              "sh",
+              "-c",
+              'apk add --no-cache git && go install github.com/pressly/goose/v3/cmd/goose@latest &&  git clone https://gitlab.com/discocord/discocordus.git /app_repo && cd /app_repo && /go/bin/goose -dir ./migrations postgres "$GOOSE_DBSTRING" up',
+            ]
+          env:
+            - name: GOOSE_DBSTRING
+              value: "postgres://postgres:secret@us-database:5432/postgres?sslmode=disable"
+      restartPolicy: OnFailure
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discocord-us
+  labels:
+    app: discocord-us
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discocord-us
+  template:
+    metadata:
+      labels:
+        app: discocord-us
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: busybox
+          command:
+            [
+              "sh",
+              "-c",
+              "until nc -z us-database 5432; do echo waiting for us-database; sleep 2; done;",
+            ]
+      containers:
+        - name: discocord-us
+          image: mihailken/discocord_us:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8081
+          env:
+            - name: GOOSE_DBSTRING
+              value: "postgres://postgres:secret@us-database:5432/postgres?sslmode=disable"
+            - name: RABBITMQ_URL
+              value: "amqp://guest:guest@rabbitmq:5672/"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discocord-us
+  labels:
+    app: discocord-us
+spec:
+  selector:
+    app: discocord-us
+  ports:
+    - port: 8081
+      targetPort: 8081
+  type: ClusterIP
+---
+# API Gateway (GW)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discocord-gw
+  labels:
+    app: discocord-gw
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discocord-gw
+  template:
+    metadata:
+      labels:
+        app: discocord-gw
+    spec:
+      containers:
+        - name: discocord-gw
+          image: mihailken/discocord_gw:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: USER_SERVICE_URL
+              value: "http://discocord-us:8081"
+            - name: GUILD_SERVICE_URL
+              value: "http://discocord-gs:8082"
+            - name: CHAT_SERVICE_URL
+              value: "http://discocord-cs:8083"
+            - name: CLERK_API_URL
+              value: "https://api.clerk.com"
+            - name: CLERK_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: clerk-secrets
+                  key: CLERK_SECRET_KEY
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discocord-gw
+  labels:
+    app: discocord-gw
+spec:
+  selector:
+    app: discocord-gw
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
+  type: NodePort
+---
+# Frontend (FE)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discocord-fe
+  labels:
+    app: discocord-fe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discocord-fe
+  template:
+    metadata:
+      labels:
+        app: discocord-fe
+    spec:
+      containers:
+        - name: discocord-fe
+          image: mihailken/discocord_fe:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NEXT_PUBLIC_API_URL
+              value: "http://discocord-gw:8080"
+            - name: CLERK_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: clerk-secrets
+                  key: CLERK_SECRET_KEY
+            - name: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: clerk-secrets
+                  key: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+            - name: CLERK_WEBHOOK_SIGNING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: clerk-secrets
+                  key: CLERK_WEBHOOK_SIGNING_SECRET
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discocord-fe-service
+  labels:
+    app: discocord-fe
+spec:
+  type: NodePort
+  selector:
+    app: discocord-fe
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30000
