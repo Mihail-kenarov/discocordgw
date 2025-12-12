@@ -37,6 +37,18 @@ if ($minikubeStatus -ne "Running") {
     minikube start
 }
 
+# 4b. Ensure metrics-server is enabled (Required for HPA)
+Write-Host "Checking for metrics-server addon..."
+$addons = minikube addons list --output=json | ConvertFrom-Json
+$metricsServer = $addons | Where-Object { $_.Name -eq "metrics-server" }
+if ($metricsServer.Status -ne "enabled") {
+    Write-Host "metrics-server is not enabled. Enabling it now..."
+    minikube addons enable metrics-server
+    Write-Host "metrics-server enabled."
+} else {
+    Write-Host "metrics-server is already enabled."
+}
+
 # 5. Create/Update Secret
 Write-Host "Creating/Updating Kubernetes secret 'clerk-secrets'..."
 # Delete if exists to avoid "already exists" error on simple run, or use --dry-run=client
