@@ -471,6 +471,71 @@ spec:
   type: ClusterIP
 ---
 # API Gateway (GW)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+data:
+  nginx.conf: |
+    worker_processes auto;
+    events { worker_connections 1024; }
+
+    http {
+        log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                        '$status $body_bytes_sent "$http_referer" '
+                        '"$http_user_agent" "$http_x_forwarded_for"';
+
+        access_log /var/log/nginx/access.log main;
+        error_log  /var/log/nginx/error.log warn;
+
+        sendfile on;
+        tcp_nopush on;
+        tcp_nodelay on;
+        keepalive_timeout 65;
+        types_hash_max_size 4096;
+
+        limit_req_zone $binary_remote_addr zone=api:10m rate=100r/s;
+
+        server {
+            listen 80 default_server;
+            server_name _;
+
+            set $allowed_origin "";
+            if ($http_origin = "https://stricken-emerie-presentively.ngrok-free.dev") { set $allowed_origin $http_origin; }
+
+            add_header Access-Control-Allow-Origin $allowed_origin always;
+            add_header Vary Origin always;
+            add_header Access-Control-Allow-Credentials "true" always;
+            add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
+            add_header Access-Control-Allow-Headers "Authorization, Content-Type, Accept, Origin, X-Requested-With" always;
+
+            set $cors_block 0;
+            if ($http_origin != '') { set $cors_block 1; }
+            if ($allowed_origin != '') { set $cors_block 0; }
+            if ($cors_block = 1) { return 403; }
+
+            if ($request_method = 'OPTIONS') {
+                return 204;
+            }
+
+            limit_req zone=api burst=200 nodelay;
+
+            location / {
+                proxy_pass http://127.0.0.1:8080;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location = /nginx/healthz {
+                return 200 '{"status":"ok"}';
+                add_header Content-Type application/json;
+            }
+        }
+    }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -514,6 +579,25 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+        - name: nginx
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: nginx-config
 ---
 apiVersion: v1
 kind: Service
@@ -526,7 +610,7 @@ spec:
     app: discocord-gw
   ports:
     - port: 8080
-      targetPort: 8080
+      targetPort: 80
       nodePort: 30080
   type: NodePort
 ---
@@ -606,7 +690,7 @@ spec:
     kind: Deployment
     name: discocord-cs
   minReplicas: 1
-  maxReplicas: 5
+  maxReplicas: 10
   metrics:
     - type: Resource
       resource:
@@ -625,7 +709,7 @@ spec:
     kind: Deployment
     name: discocord-gs
   minReplicas: 1
-  maxReplicas: 5
+  maxReplicas: 10
   metrics:
     - type: Resource
       resource:
@@ -644,7 +728,7 @@ spec:
     kind: Deployment
     name: discocord-us
   minReplicas: 1
-  maxReplicas: 5
+  maxReplicas: 10
   metrics:
     - type: Resource
       resource:
@@ -663,7 +747,7 @@ spec:
     kind: Deployment
     name: discocord-gw
   minReplicas: 1
-  maxReplicas: 5
+  maxReplicas: 10
   metrics:
     - type: Resource
       resource:
@@ -682,7 +766,7 @@ spec:
     kind: Deployment
     name: discocord-fe
   minReplicas: 1
-  maxReplicas: 5
+  maxReplicas: 10
   metrics:
     - type: Resource
       resource:

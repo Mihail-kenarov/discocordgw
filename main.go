@@ -53,9 +53,6 @@ func ClerkAuthMiddleware() gin.HandlerFunc {
 		var token string
 		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 			token = strings.TrimPrefix(authHeader, "Bearer ")
-		} else {
-			// Fallback to query param "token" (common for WebSockets)
-			token = c.Query("token")
 		}
 
 		if token == "" {
@@ -119,7 +116,6 @@ func main() {
 	auth.Any("/my/guilds/*proxyPath", reverseProxy(guildServiceURL))
 	auth.Any("/channels", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id", reverseProxy(chatServiceURL))
-	auth.Any("/channels/:id/ws", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
 
