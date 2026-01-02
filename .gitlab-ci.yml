@@ -97,7 +97,7 @@ deploy:
       -e CHAT_SERVICE_URL=$env:CHAT_SERVICE_URL
       $env:IMAGE_NAME
 
-# Security Testing Stage (ZAP) — Active (full) scan
+# Security Testing Stage (ZAP) — Active full scan
 test_security_zap_full:
   stage: test_security
   image: docker:latest
