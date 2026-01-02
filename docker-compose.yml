@@ -11,6 +11,7 @@ services:
   gateway:
     build: .
     image: discocordgw:latest
+    container_name: discocord_gw
     environment:
       # Pass through or override downstream service URLs if needed
       - USER_SERVICE_URL=${USER_SERVICE_URL:-http://discocord_us:8081}
