@@ -4,7 +4,7 @@ name: discocord_stack
 
 networks:
   discocord_net:
-    name: discocord_net
+    external: true
 
 services:
   # Go API Gateway (existing service)
