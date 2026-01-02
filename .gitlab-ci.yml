@@ -86,16 +86,7 @@ deploy:
     - docker network inspect discocord_net > $null 2>&1
     - if ($LASTEXITCODE -ne 0) { docker network create discocord_net }
     - if (docker ps -a --filter "name=$env:CONTAINER_NAME" | Select-String $env:CONTAINER_NAME) { docker rm -f $env:CONTAINER_NAME }
-    - if (docker images -q $env:IMAGE_NAME) { docker rmi -f $env:IMAGE_NAME }
-    - docker build -t $env:IMAGE_NAME .
-    - >
-      docker run -d --name $env:CONTAINER_NAME --network discocord_net -p 8090:8080
-      -e CLERK_SECRET_KEY=$env:CLERK_SECRET_KEY
-      -e CLERK_API_URL=$env:CLERK_API_URL
-      -e USER_SERVICE_URL=$env:USER_SERVICE_URL
-      -e GUILD_SERVICE_URL=$env:GUILD_SERVICE_URL
-      -e CHAT_SERVICE_URL=$env:CHAT_SERVICE_URL
-      $env:IMAGE_NAME
+    - docker compose up -d --build
 
 # Security Testing Stage (ZAP) — Active full scan
 test_security_zap_full:
