@@ -14,6 +14,7 @@ import (
 	"github.com/clerk/clerk-sdk-go/v2/jwt"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	ginprometheus "github.com/zsais/go-gin-prometheus"
 )
 
 // changes to test git, last time there were problems
@@ -44,7 +45,7 @@ func ClerkAuthMiddleware() gin.HandlerFunc {
 		path := c.Request.URL.Path
 		fmt.Println("[Auth] Incoming request:", path)
 
-		if path == "/" || strings.HasPrefix(path, "/nginx/healthz") {
+		if path == "/" || strings.HasPrefix(path, "/nginx/healthz") || path == "/metrics" {
 			c.Next()
 			return
 		}
@@ -89,6 +90,8 @@ func main() {
 	chatServiceURL := getEnv("CHAT_SERVICE_URL", "http://discocord_cs:8083")
 
 	router := gin.Default()
+	p := ginprometheus.NewPrometheus("gin")
+	p.Use(router)
 	router.RedirectTrailingSlash = false
 
 	// Public assets (icons, etc.) from guild service
