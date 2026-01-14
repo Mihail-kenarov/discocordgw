@@ -12,6 +12,8 @@ export { setup } from "./setup_clerk_token.js";
 
 
 const baseUrl = __ENV.GATEWAY_BASE_URL || "http://discocord_gw:8090";
+// Use /loadtest/ prefix to bypass nginx rate limiting
+const loadTestPrefix = "/loadtest";
 
 export const options = {
   scenarios: {
@@ -49,7 +51,7 @@ export default function (data) {
   });
 
   const res = http.post(
-    `${baseUrl}/channels/${encodeURIComponent(channelId)}/messages`,
+    `${baseUrl}${loadTestPrefix}/channels/${encodeURIComponent(channelId)}/messages`,
     payload,
     {
       headers: {
