@@ -11,7 +11,7 @@ export { setup } from "./setup_clerk_token.js";
 // optimization, and reducing overhead in authentication and message persistence.
 
 
-const baseUrl = __ENV.GATEWAY_BASE_URL || "http://localhost:8090";
+const baseUrl = __ENV.GATEWAY_BASE_URL || "http://discocord_gw:8090";
 
 export const options = {
   scenarios: {
@@ -55,6 +55,7 @@ export default function (data) {
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
+        "X-Load-Test": "true",  // Bypass nginx rate limiting
       },
     }
   );
