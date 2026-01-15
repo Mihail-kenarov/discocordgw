@@ -4,6 +4,8 @@ stages:
   - test_security
   - sonarReport
   - deploy
+  - dockerhub_push
+  - cloud_deploy
 
 variables:
   GO_VERSION: "1.25.1"
@@ -17,7 +19,8 @@ variables:
 # Build Stage
 build:
   stage: build
-  image: golang:${GO_VERSION}
+  tags:
+    - windows
   script:
     - go mod download
     - $env:GOOS="linux"
@@ -31,7 +34,8 @@ build:
 # Test Stage - Run Go tests with coverage
 test:
   stage: test
-  image: golang:${GO_VERSION}
+  tags:
+    - windows
   script:
     - go mod download
     - go test ./... -coverprofile=coverage.out -covermode=atomic
@@ -50,6 +54,8 @@ test:
 # SonarQube Analysis Stage
 sonarReport:
   stage: sonarReport
+  tags:
+    - windows
   dependencies:
     - test
   cache:
@@ -76,7 +82,8 @@ sonarReport:
 # Deploy Stage
 deploy:
   stage: deploy
-  image: docker:latest
+  tags:
+    - windows
   dependencies:
     - build
   before_script:
@@ -91,7 +98,8 @@ deploy:
 # Security Testing Stage (ZAP) — Active full scan
 test_security_zap_full:
   stage: test_security
-  image: docker:latest
+  tags:
+    - windows
   dependencies:
     - build
   before_script:
@@ -131,7 +139,9 @@ test_security_zap_full:
 
 # Publish Stage (PowerShell + Docker Hub)
 dockerhub_push:
-  stage: deploy
+  stage: dockerhub_push
+  tags:
+    - windows
   dependencies:
     - build
   before_script:
@@ -150,3 +160,57 @@ dockerhub_push:
       docker build -t $versionedTag -t $latestTag .
       docker push $versionedTag
       docker push $latestTag
+
+# GKE Cloud Deployment Stage (using local gcloud auth on Windows runner)
+cloud_deploy:
+  stage: cloud_deploy
+  tags:
+    - windows
+  dependencies:
+    - dockerhub_push
+  variables:
+    GKE_CLUSTER: "discocord-cluster"
+    GKE_REGION: "europe-west12"
+    GKE_PROJECT: "discocord-484309"
+    # Point to user's gcloud config directory
+    CLOUDSDK_CONFIG: "C:\\Users\\kenar\\AppData\\Roaming\\gcloud"
+  before_script:
+    - gcloud version
+    - kubectl version --client
+  script:
+    - |
+      $ErrorActionPreference = "Stop"
+
+      # Verify gcloud is authenticated
+      Write-Host "Using config from: $env:CLOUDSDK_CONFIG"
+      gcloud auth list
+
+      # Set project and get cluster credentials
+      gcloud config set project $env:GKE_PROJECT
+      gcloud container clusters get-credentials $env:GKE_CLUSTER --region $env:GKE_REGION --project $env:GKE_PROJECT
+
+      # Deploy RabbitMQ first (shared dependency)
+      Write-Host "Deploying RabbitMQ..."
+      kubectl apply -f k8s/rabbitmq.yaml --validate=false
+
+      # Apply Gateway K8s manifests
+      Write-Host "Applying Gateway deployment..."
+      kubectl apply -f k8s/deployment.yaml -f k8s/hpa.yaml --validate=false
+
+      # Restart deployments to pick up changes
+      Write-Host "Restarting deployments..."
+      kubectl rollout restart deployment/rabbitmq
+      kubectl rollout restart deployment/discocord-gw
+
+      # Wait for rollout
+      Write-Host "Waiting for RabbitMQ rollout..."
+      kubectl rollout status deployment/rabbitmq --timeout=180s
+
+      Write-Host "Waiting for gateway rollout..."
+      kubectl rollout status deployment/discocord-gw --timeout=180s
+
+      Write-Host "Current pods:"
+      kubectl get pods
+
+      Write-Host "Gateway external IP (may take a few minutes to provision):"
+      kubectl get svc discocord-gw

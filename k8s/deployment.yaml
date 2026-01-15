@@ -1,0 +1,142 @@
+# Gateway Kubernetes Deployment
+# Contains: Nginx ConfigMap + Gateway Deployment with Nginx sidecar + Service
+---
+# Nginx Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+data:
+  nginx.conf: |
+    worker_processes auto;
+    events { worker_connections 1024; }
+
+    http {
+        log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                        '$status $body_bytes_sent "$http_referer" '
+                        '"$http_user_agent" "$http_x_forwarded_for"';
+
+        access_log /var/log/nginx/access.log main;
+        error_log  /var/log/nginx/error.log warn;
+
+        sendfile on;
+        tcp_nopush on;
+        tcp_nodelay on;
+        keepalive_timeout 65;
+        types_hash_max_size 4096;
+
+        limit_req_zone $binary_remote_addr zone=api:10m rate=100r/s;
+
+        server {
+            listen 80 default_server;
+            server_name _;
+
+            # CORS headers - allow all origins for GKE
+            add_header Access-Control-Allow-Origin "*" always;
+            add_header Vary Origin always;
+            add_header Access-Control-Allow-Credentials "true" always;
+            add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
+            add_header Access-Control-Allow-Headers "Authorization, Content-Type, Accept, Origin, X-Requested-With" always;
+
+            if ($request_method = 'OPTIONS') {
+                return 204;
+            }
+
+            limit_req zone=api burst=200 nodelay;
+
+            location / {
+                proxy_pass http://127.0.0.1:8080;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+            }
+
+            location = /nginx/healthz {
+                return 200 '{"status":"ok"}';
+                add_header Content-Type application/json;
+            }
+        }
+    }
+---
+# Gateway Deployment (with Nginx sidecar)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discocord-gw
+  labels:
+    app: discocord-gw
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: discocord-gw
+  template:
+    metadata:
+      labels:
+        app: discocord-gw
+    spec:
+      containers:
+        - name: discocord-gw
+          image: mihailken/discocord_gw:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: USER_SERVICE_URL
+              value: "http://discocord-us:8081"
+            - name: GUILD_SERVICE_URL
+              value: "http://discocord-gs:8082"
+            - name: CHAT_SERVICE_URL
+              value: "http://discocord-cs:8083"
+            - name: CLERK_API_URL
+              value: "https://api.clerk.com"
+            - name: CLERK_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: clerk-secrets
+                  key: CLERK_SECRET_KEY
+                  optional: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+        - name: nginx
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: nginx-config
+---
+# Gateway Service (LoadBalancer for external access)
+apiVersion: v1
+kind: Service
+metadata:
+  name: discocord-gw
+  labels:
+    app: discocord-gw
+spec:
+  selector:
+    app: discocord-gw
+  ports:
+    - port: 80
+      targetPort: 80
+      name: http
+  type: LoadBalancer
