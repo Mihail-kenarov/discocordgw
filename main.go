@@ -85,7 +85,7 @@ func main() {
 
 	clerk.SetKey(os.Getenv("CLERK_SECRET_KEY"))
 
-	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_us:8081")
+	userServiceURL := getEnv("USER_SERVICE_URL", "http://discocord_user_service:8081")
 	guildServiceURL := getEnv("GUILD_SERVICE_URL", "http://discocord_gs:8082")
 	chatServiceURL := getEnv("CHAT_SERVICE_URL", "http://discocord_cs:8083")
 
