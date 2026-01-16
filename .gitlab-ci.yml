@@ -195,7 +195,7 @@ cloud_deploy:
 
       # Apply Gateway K8s manifests
       Write-Host "Applying Gateway deployment..."
-      kubectl apply -f k8s/deployment.yaml -f k8s/hpa.yaml --validate=false
+      kubectl apply -f k8s/deployment.yaml -f k8s/hpa.yaml -f k8s/ingress.yaml --validate=false
 
       # Restart deployments to pick up changes
       Write-Host "Restarting deployments..."
@@ -212,5 +212,5 @@ cloud_deploy:
       Write-Host "Current pods:"
       kubectl get pods
 
-      Write-Host "Gateway external IP (may take a few minutes to provision):"
-      kubectl get svc discocord-gw
+      Write-Host "Ingress external IP (may take 2-5 minutes to provision):"
+      kubectl get ingress discocord-ingress
