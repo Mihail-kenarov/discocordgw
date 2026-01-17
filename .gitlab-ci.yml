@@ -181,9 +181,9 @@ cloud_deploy:
     - |
       $ErrorActionPreference = "Stop"
 
-      # Verify gcloud is authenticated
+      # Verify gcloud is authenticated (account list hidden for security)
       Write-Host "Using config from: $env:CLOUDSDK_CONFIG"
-      gcloud auth list
+      # gcloud auth list
 
       # Set project and get cluster credentials
       gcloud config set project $env:GKE_PROJECT
