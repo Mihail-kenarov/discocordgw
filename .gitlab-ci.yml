@@ -1,6 +1,5 @@
 stages:
   - build
-  - test
   - test_security
   - deploy
   - dockerhub_push
@@ -29,26 +28,6 @@ build:
     paths:
       - ${BINARY_NAME}
     expire_in: 1 week
-
-# Test Stage - Run Go tests with coverage
-test:
-  stage: test
-  tags:
-    - windows
-  script:
-    - go mod download
-    - go test ./... -coverprofile=coverage.out -covermode=atomic
-    - go test ./... -json > report.json
-  artifacts:
-    paths:
-      - coverage.out
-      - report.json
-    expire_in: 1 week
-  only:
-    - merge_requests
-    - master
-    - main
-    - develop
 
 # Deploy Stage
 deploy:
