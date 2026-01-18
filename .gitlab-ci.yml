@@ -57,7 +57,12 @@ test_security_zap_full:
   script:
     - docker network inspect discocord_net > $null 2>&1
     - if ($LASTEXITCODE -ne 0) { docker network create discocord_net }
-    - if (docker ps -a --filter "name=$env:CONTAINER_NAME" | Select-String $env:CONTAINER_NAME) { docker rm -f $env:CONTAINER_NAME }
+    # Stop docker-compose stack if running (from deploy stage or previous runs)
+    - docker compose down --remove-orphans 2>$null; $true
+    # Force remove any existing gateway container
+    - docker rm -f $env:CONTAINER_NAME 2>$null; $true
+    # Wait a moment for port to be released
+    - Start-Sleep -Seconds 2
     - if (docker images -q $env:IMAGE_NAME) { docker rmi -f $env:IMAGE_NAME }
     - docker build -t $env:IMAGE_NAME .
     - >
