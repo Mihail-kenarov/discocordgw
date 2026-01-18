@@ -2,7 +2,6 @@ stages:
   - build
   - test
   - test_security
-  - sonarReport
   - deploy
   - dockerhub_push
   - cloud_deploy
@@ -50,34 +49,6 @@ test:
     - master
     - main
     - develop
-
-# SonarQube Analysis Stage
-sonarReport:
-  stage: sonarReport
-  tags:
-    - windows
-  dependencies:
-    - test
-  cache:
-    policy: pull-push
-    key: "sonar-cache-$CI_COMMIT_REF_SLUG"
-    paths:
-      - "${SONAR_USER_HOME}/cache"
-      - sonar-scanner/
-  script:
-    - |
-      if (-not (Test-Path "sonar-scanner")) {
-        Write-Host "Downloading SonarQube Scanner..."
-        Invoke-WebRequest -Uri "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-6.2.1.4610-windows-x64.zip" -OutFile "sonar-scanner.zip"
-        Expand-Archive -Path "sonar-scanner.zip" -DestinationPath "."
-        Rename-Item "sonar-scanner-6.2.1.4610-windows-x64" "sonar-scanner"
-      }
-    - $env:PATH = "$PWD/sonar-scanner/bin;$env:PATH"
-    - |
-      & sonar-scanner/bin/sonar-scanner.bat `
-        "-Dsonar.host.url=$env:SONAR_HOST_URL" `
-        "-Dsonar.token=$env:SONAR_TOKEN"
-  allow_failure: true
 
 # Deploy Stage
 deploy:
