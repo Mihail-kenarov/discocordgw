@@ -122,6 +122,11 @@ func main() {
 	auth.Any("/channels/:id/messages", reverseProxy(chatServiceURL))
 	auth.Any("/channels/:id/messages/*proxyPath", reverseProxy(chatServiceURL))
 
+	// Voice channel signaling (WebRTC)
+	auth.GET("/voice/signal", handleVoiceSignaling)
+	auth.GET("/voice/ice-servers", getIceServers)
+	auth.GET("/voice/channels/:channelId/participants", getVoiceParticipants)
+
 	router.Run(":8080")
 }
 

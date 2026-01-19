@@ -35,3 +35,27 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
       - discocord_net
+
+  # Coturn STUN/TURN server for WebRTC NAT traversal
+  coturn:
+    image: coturn/coturn:latest
+    container_name: discocord_coturn
+    restart: unless-stopped
+    ports:
+      - "3478:3478"           # STUN/TURN TCP
+      - "3478:3478/udp"       # STUN/TURN UDP
+      - "49152-49200:49152-49200/udp"  # Relay ports
+    command: >
+      -n
+      --realm=discocord
+      --fingerprint
+      --lt-cred-mech
+      --user=discocord:discocord123
+      --no-tls
+      --no-dtls
+      --listening-port=3478
+      --min-port=49152
+      --max-port=49200
+      --log-file=stdout
+    networks:
+      - discocord_net

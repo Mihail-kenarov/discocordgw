@@ -50,13 +50,13 @@ export default function (data) {
         // If no channel ID provided, just hit health check or root to stress GW
         // But ideally we want to hit the specific service
         console.warn("TEST_CHANNEL_ID not set. Hitting root endpoint.");
-        http.get(`${baseUrl}/`, { headers: { Authorization: `Bearer ${token}` } });
+        http.get(`${baseUrl}/`, { headers: { Authorization: `Bearer ${token}`, "X-Load-Test": "bypass" } });
         return;
     }
 
     // GET messages
     const res = http.get(buildQuery(channelId, { limit }), {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, "X-Load-Test": "bypass" },
     });
 
     check(res, {

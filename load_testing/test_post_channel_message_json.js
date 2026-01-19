@@ -55,6 +55,7 @@ export default function (data) {
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
+        "X-Load-Test": "bypass",
       },
     }
   );

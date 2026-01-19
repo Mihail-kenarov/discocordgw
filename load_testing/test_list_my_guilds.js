@@ -22,6 +22,7 @@ export default function (data) {
     {
       headers: {
         Authorization: `Bearer ${token}`,
+        "X-Load-Test": "bypass",
       },
     }
   );

@@ -11,6 +11,8 @@ export const options = {
 };
 
 export default function () {
-  const res = http.get('http://localhost:8090');
+  const res = http.get('http://localhost:8090', {
+    headers: { "X-Load-Test": "bypass" }
+  });
   check(res, { 'health OK': (r) => r.status === 200 });
 }

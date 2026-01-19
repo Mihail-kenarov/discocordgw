@@ -61,7 +61,7 @@ export default function (data) {
 
   // initial GET
   const res = http.get(buildQuery(channelId, { limit }), {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, "X-Load-Test": "bypass" },
   });
 
   check(res, {
@@ -74,7 +74,7 @@ export default function (data) {
     if (messages.length > 0) {
       const before = messages[messages.length - 1].created_at;
       const resBefore = http.get(buildQuery(channelId, { limit, before }), {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, "X-Load-Test": "bypass" },
       });
 
       check(resBefore, {
